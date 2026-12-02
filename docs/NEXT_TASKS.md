@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.19
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.20
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
@@ -12,7 +12,7 @@ full system is usable; no production release until the gate passes. Status per c
 - R2 prices and receiving — **done in v0.6.18** (ADR-0035; margin = markup on cost, per article;
   no margin → no price).
 - R3 merged stock/search screen + product window — **done in v0.6.19** (ADR-0036).
-- R4 styling to the owner's SVG template.
+- R4 styling to the owner's SVG template — **done in v0.6.20**.
 
 Done in v0.6.0: T-01 (passkeys), T-08 (module boundaries), T-09 (self-approval and consumed-stock
 reversal tests; replenishment over-target is reported, not refused), T-10 (axe on every screen —

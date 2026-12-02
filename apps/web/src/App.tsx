@@ -7,6 +7,7 @@
  * warehouse scope server-side.
  */
 import { type ReactNode, useEffect, useState } from 'react';
+import { Logo } from './components/Logo';
 import { Button, Field, Form } from './components/ui';
 import { AccountPage } from './pages/Account';
 import { AdminPage, AuditPage, SecurityPage } from './pages/Admin';
@@ -144,23 +145,34 @@ export function App() {
   const visible = ROUTES.filter((r) => (r.admin ? isAdmin : !r.perm || can(r.perm)));
   const route = visible.find((r) => r.path === path) ?? visible[0];
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only">
         Saltar para o conteúdo
       </a>
-      <header className="no-print flex flex-wrap items-center justify-between gap-3 bg-ink px-4 py-2 text-white">
-        <span className="font-semibold">
-          Auto<span className="rounded bg-lemon px-1 text-ink">Lemon</span> · Armazém
-        </span>
-        <div className="flex items-center gap-3 text-sm">
+      <aside className="on-dark no-print sticky top-0 flex h-screen w-[260px] shrink-0 flex-col bg-ink text-white">
+        <div className="px-8 pt-8 pb-8">
+          <Logo />
+        </div>
+        <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-[15px]">
+          <ul className="space-y-1">
+            {visible.map((r) => (
+              <li key={r.path}>
+                <a
+                  href={`#${r.path}`}
+                  aria-current={route?.path === r.path ? 'page' : undefined}
+                  className={`block px-4 py-2 text-base ${route?.path === r.path ? 'bg-lemon text-ink' : 'text-white hover:bg-white/10'}`}
+                >
+                  {r.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="space-y-2 border-t border-white/20 px-[15px] py-4 text-sm">
           {isAdmin ? (
-            <label className="flex items-center gap-2">
-              <span>Armazém</span>
-              <select
-                className="rounded bg-white px-2 py-1 text-ink"
-                value={activeWh?.id ?? ''}
-                onChange={(e) => void setActiveWh(e.target.value)}
-              >
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-xs text-white/80">ARMAZÉM</span>
+              <select className="bg-white px-2 py-1 text-ink" value={activeWh?.id ?? ''} onChange={(e) => void setActiveWh(e.target.value)}>
                 {session.warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.code} · {w.name}
@@ -169,34 +181,22 @@ export function App() {
               </select>
             </label>
           ) : (
-            <span>Armazém: {activeWh?.code}</span>
+            <p>Armazém: {activeWh?.code}</p>
           )}
-          <span aria-label="Utilizador">{session.user.displayName}</span>
-          <button className="rounded border border-white/40 px-2 py-1 hover:bg-white/10" onClick={() => void logout()}>
-            Sair
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span aria-label="Utilizador">{session.user.displayName}</span>
+            <button className="border border-white/40 px-2 py-1 hover:bg-white/10" onClick={() => void logout()}>
+              Sair
+            </button>
+          </div>
         </div>
-      </header>
-      <div className="flex">
-        <nav aria-label="Principal" className="no-print w-48 shrink-0 border-r border-line bg-surface p-2">
-          <ul className="space-y-0.5">
-            {visible.map((r) => (
-              <li key={r.path}>
-                <a
-                  href={`#${r.path}`}
-                  aria-current={route?.path === r.path ? 'page' : undefined}
-                  className={`block rounded px-2 py-1.5 text-sm ${route?.path === r.path ? 'bg-teal-soft font-semibold text-teal-dark' : 'hover:bg-paper'}`}
-                >
-                  {r.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <main id="main" className="min-w-0 flex-1 p-5">
-          {activeWh || route?.path === '/conta' ? route?.render() : <p>Sem armazém atribuído. Contacte o administrador.</p>}
-        </main>
-      </div>
+      </aside>
+      <main id="main" className="min-w-0 flex-1 px-12 py-10">
+        <p className="no-print mb-6 font-mono text-base text-ink-soft">
+          AUTOLEMON ERP&nbsp;&nbsp;/&nbsp;&nbsp;ARMAZÉM&nbsp;&nbsp;/&nbsp;&nbsp;{route?.label.toUpperCase()}
+        </p>
+        {activeWh || route?.path === '/conta' ? route?.render() : <p>Sem armazém atribuído. Contacte o administrador.</p>}
+      </main>
       <StepUpDialog />
     </div>
   );

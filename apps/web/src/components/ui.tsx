@@ -24,12 +24,12 @@ export function Page({
 }) {
   return (
     <section aria-labelledby="page-title" className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-3xl">
-          <h1 id="page-title" className="text-xl font-semibold tracking-tight">
+          <h1 id="page-title" className="text-5xl font-bold tracking-tight uppercase">
             {title}
           </h1>
-          <p className="text-ink-soft">{purpose}</p>
+          <p className="mt-2 text-ink-soft">{purpose}</p>
           {steps && (
             <ol className="mt-1 flex flex-wrap gap-x-4 text-sm text-ink-soft">
               {steps.map((s, i) => (
@@ -42,6 +42,7 @@ export function Page({
         </div>
         {actions && <div className="no-print flex gap-2">{actions}</div>}
       </header>
+      <div className="title-rule" aria-hidden="true" />
       {children}
     </section>
   );
@@ -282,9 +283,9 @@ export function Table<T>({
     <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-teal" tabIndex={0} role="region" aria-label="Tabela">
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-line text-left text-ink-soft">
+          <tr className="bg-ink text-left text-white">
             {cols.map((c) => (
-              <th key={c.h} scope="col" className={`px-2 py-1.5 font-medium ${c.num ? 'text-right' : ''}`}>
+              <th key={c.h} scope="col" className={`px-3 py-2.5 font-bold ${c.num ? 'text-right' : ''}`}>
                 {c.h}
               </th>
             ))}
@@ -298,7 +299,7 @@ export function Table<T>({
               onClick={onRowClick && (() => onRowClick(r))}
             >
               {cols.map((c) => (
-                <td key={c.h} className={`px-2 py-1.5 ${c.num ? 'num' : ''}`}>
+                <td key={c.h} className={`px-3 py-2 ${c.num ? 'num' : ''}`}>
                   {c.c(r)}
                 </td>
               ))}

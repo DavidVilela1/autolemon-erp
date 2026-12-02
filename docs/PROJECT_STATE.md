@@ -1,8 +1,8 @@
-# Project state — AutoLemon ERP v0.6.19-WMS
+# Project state — AutoLemon ERP v0.6.20-WMS
 
 Owning module: repository. Last updated: 2026-12-02 (Europe/Lisbon). Archive:
-`AutoLemon-ERP-v0.6.19-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
-`AutoLemon-ERP-v0.6.19-WMS.zip.sha256` (a file cannot contain its own hash).
+`AutoLemon-ERP-v0.6.20-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
+`AutoLemon-ERP-v0.6.20-WMS.zip.sha256` (a file cannot contain its own hash).
 
 ## 1. Summary
 
@@ -14,6 +14,11 @@ No other ERP business module has been started. **Owner decision (2026-12-02):** 
 code-complete; development of other modules may proceed; environment verification and
 independent review deferred until the full system is usable; no production release until the gate
 passes.
+
+v0.6.20 (2026-12-02, owner request, release R4): the interface follows the owner's template —
+dark 260 px sidebar with logo and lemon active item, mono breadcrumb, large title with a black
+rule, black table headers, white search bar, Arial/Liberation Mono, square corners. Visual only.
+The owner's four WMS change releases (R1–R4) are complete.
 
 v0.6.19 (2026-12-02, owner request, release R3): "Stock" and "Pesquisa" merged into one screen
 (search as you type, brand/family/availability filters, Reference · Description · Stock ·
@@ -230,16 +235,16 @@ and Node 26 were not available here.
 
 | Command                                      | Result                                                                                                                                        |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check` / `lint` / `typecheck`   | clean; documentation gate 155 files, 413 exported symbols                                                                                     |
+| `pnpm format:check` / `lint` / `typecheck`   | clean; documentation gate 156 files, 414 exported symbols                                                                                     |
 | `pnpm api:check`                             | OpenAPI matches code (119 paths)                                                                                                              |
 | `pnpm gate:check`                            | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                            |
 | `pnpm test:all`                              | exit 0 — unit 57, integration 77 (incl. `articles` 9, `prices` 5, `stock-screen` 4), security 121, e2e 2; no API/Vite process left afterwards |
-| `pnpm test:load` (smoke)                     | PASSED — 500 SKUs / 2 000 positions / 8 users: 177 req/s, 0 errors, 0 deadlocks                                                               |
+| `pnpm test:load` (smoke)                     | PASSED — 500 SKUs / 2 000 positions / 8 users: 189 req/s, 0 errors, 0 deadlocks                                                               |
 | `pnpm test:load -- --profile representative` | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)             |
 | `pnpm test:load -- --profile ledger-growth`  | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                       |
 | `pnpm security:scan`                         | all PASS incl. **gitleaks 8.24.3**; production audit clean; all-deps 2 moderate, dev-only, excepted (SEC-OPEN-009); SBOM 122 components       |
-| `pnpm backup:local` / `restore:smoke`        | written (off-site NOT CONFIGURED) / PASSED (2.0 s) — the backup was at schema 0012 with data; 0013–0015 applied on restore and verified       |
-| `pnpm build`                                 | contracts + API + web (407 kB JS / 113 kB gzip)                                                                                               |
+| `pnpm backup:local` / `restore:smoke`        | written (off-site NOT CONFIGURED) / PASSED (1.8 s)                                                                                            |
+| `pnpm build`                                 | contracts + API + web (410 kB JS / 114 kB gzip)                                                                                               |
 
 Not run here: Docker Compose stack, PostgreSQL 18, Node 26, CodeQL/Trivy (CI only), DAST, the
 stress profile (last run v0.6.8), load on production-equivalent hardware or over a network,
@@ -248,8 +253,8 @@ production control.
 
 ## 5. Clean-room verification from the ZIP
 
-Run 2026-12-02 on the v0.6.19 archive: copied only the ZIP + `.sha256` into an empty directory
-**whose path contains a space** (`/tmp/cr 25`) and followed `README-LOCAL-TESTING.md` "Without
+Run 2026-12-02 on the v0.6.20 archive: copied only the ZIP + `.sha256` into an empty directory
+**whose path contains a space** (`/tmp/cr 26`) and followed `README-LOCAL-TESTING.md` "Without
 Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database). Linux only; the Docker
 image build and Trivy image scan run only in CI (no Docker in this workspace).
 
@@ -291,9 +296,9 @@ The final archive differs from the clean-room archive only in this section.
 
 ## 7. Next three WMS tasks
 
-1. **R4 — styling** to the owner's SVG template (#F8F7F2 background, 260 px #101218 sidebar,
-   #E9FF36 accent, monospace logo and breadcrumb, black table header, square corners), pt-PT kept.
+1. Owner review of R1–R4 with real-looking data; small fixes from that review.
 2. Re-run the representative load profile with the new stock screen and article search.
-3. Owner review of R1–R3 on real-looking data; then the next module (owner decision 2026-12-02).
+3. Owner's choice of the next module (allowed by the owner decision of 2026-12-02); update the
+   Reusable Continuation Prompt accordingly.
 
 Deferred by the owner until the full system is usable: O-02, E-04, S-03, staging (T-05).

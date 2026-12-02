@@ -73,7 +73,7 @@ module may start — the owner was advised to update it.)
 
 Current work: the owner's WMS article/stock-screen changes, in releases — R1 article model
 (v0.6.17, done, ADR-0034), R2 prices and receiving (v0.6.18, done, ADR-0035), R3 merged stock screen and product window (v0.6.19, done, ADR-0036),
-R4 styling to the owner's SVG template. Details in `docs/PROJECT_STATE.md` §7. After that, the
+R4 styling to the owner's SVG template (v0.6.20, done). Details in `docs/PROJECT_STATE.md` §7. After that, the
 gate items in `docs/WMS_RELEASE_GATE.md` and the infrastructure block (T-03, T-05…T-07, T-13),
 which needs the product owner's authorisation, when the full system is usable.
 

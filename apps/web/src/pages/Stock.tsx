@@ -100,9 +100,23 @@ export function StockPage() {
       purpose={`Pesquise artigos e veja o stock do armazém ${activeWh!.code}. Clique num artigo para abrir a ficha.`}
       steps={['Escreva ou leia uma referência', 'Filtre se precisar', 'Abra o artigo']}
     >
-      <Panel>
-        <div className="grid gap-2 md:grid-cols-4">
-          <Field label="Pesquisar referência, descrição ou código de barras" value={q} onChange={setQ} maxLength={60} autoComplete="off" />
+      <div className="space-y-3">
+        <label className="relative block">
+          <span className="sr-only">Pesquisar referência, descrição ou código de barras</span>
+          <svg aria-hidden="true" className="absolute top-1/2 left-5 -translate-y-1/2" width="29" height="29" viewBox="0 0 32 32">
+            <path d="M8 3H18L23 8V17L18 22H8L3 17V8Z M21 21L29 29" fill="none" stroke="currentColor" strokeWidth="2.4" />
+          </svg>
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            maxLength={60}
+            autoComplete="off"
+            placeholder="Pesquisar referência, descrição ou código de barras"
+            className="h-16 w-full border border-line bg-surface pr-4 pl-16 text-xl placeholder:text-ink-soft"
+          />
+        </label>
+        <div className="grid gap-2 md:grid-cols-3">
           <Select
             label="Marca"
             value={brand}
@@ -158,7 +172,7 @@ export function StockPage() {
           />
         )}
         <ErrorNotice error={articles.error} />
-      </Panel>
+      </div>
       {(others.data ?? []).length > 0 && (
         <Panel title={`Outros resultados (${others.data!.length})`}>
           <Table

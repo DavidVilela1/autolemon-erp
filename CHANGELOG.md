@@ -2,6 +2,23 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.20-WMS] — 2026-12-02
+
+Owner request, release R4 of the WMS article and stock-screen changes: the interface follows the
+owner's template (`product-interface-example.svg`). Visual only — no API, data or migration
+change. Gate state stays **`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1).
+
+### Changed
+
+- Colours: background #F8F7F2, ink #101218 (text, sidebar, table headers, primary buttons),
+  secondary text #5A606A, dividers #D5D8D5, lemon #E9FF36 as the only accent.
+- Fonts: Arial for text, Liberation Mono for references, breadcrumb and "ERP". Square corners.
+- Layout: 260 px dark sidebar with the AutoLemon logo, "ERP" and navigation (active item filled
+  lemon); warehouse, user and "Sair" at its bottom (the top bar is gone); breadcrumb
+  `AUTOLEMON ERP / ARMAZÉM / <ECRÃ>` and "ERP · ARMAZÉM" under the logo, so the module is always named; large upper-case page title over a black rule; tables with a black
+  header row; the Stock screen has the template's large white search bar.
+- `docs/DESIGN_SYSTEM.md`: new tokens and measured contrast (all text pairs ≥ 4.5:1).
+
 ## [0.6.19-WMS] — 2026-12-02
 
 Owner request, release R3 of the WMS article and stock-screen changes: one stock/search screen

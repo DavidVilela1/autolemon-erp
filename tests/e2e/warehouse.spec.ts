@@ -181,7 +181,7 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   // --- the same screen searches: by barcode, and nothing for an unknown reference
   await product.getByRole('button', { name: 'Fechar' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const search = page.getByRole('textbox', { name: 'Pesquisar referência, descrição ou código de barras' });
+  const search = page.getByRole('searchbox', { name: 'Pesquisar referência, descrição ou código de barras' });
   await search.fill('5600000009999');
   await expect(page.getByRole('button', { name: 'BRK-E2E' })).toBeVisible();
   await search.fill('ZZZ-NADA');
