@@ -27,7 +27,8 @@ and the chain verifies again. Detection needs a reference the database operator 
 - The signing key is **not** an application secret: the API never reads it. It lives with the
   operator who runs the scheduled job (or in the secrets manager of that job), separate from the
   database credentials. The public key is kept with the digests and with the auditor.
-- Scheduling and storage are owner-side (OPERATIONS §6a): run `create` daily (cron/systemd timer
+- Scheduling and storage are owner-side (OPERATIONS §6a; the daily job became `pnpm audit:digest run`
+  with missed-run alerting in ADR-0033): run `create` daily (cron/systemd timer
   /Task Scheduler) and copy the file immediately to write-once storage (e.g. object-lock bucket in
   compliance mode, another account/organisation). Run `verify` weekly and during incidents.
 

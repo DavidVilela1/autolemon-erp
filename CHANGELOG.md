@@ -2,6 +2,40 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.15-WMS] — 2026-12-02
+
+Continuation (gate S-05, code part). Gate state stays **`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 ·
+BLOCKED 10 · NOT_RUN 1); S-05 stays FAIL until the job runs in the target environment with
+write-once storage. One migration (0012, an index).
+
+### Added
+
+- **Daily audit-digest job** `pnpm audit:digest run --key … --out-dir … [--chain …]` (ADR-0033):
+  creates the signed digest, re-verifies every digest already in the folder against the database
+  and records the run (`audit.digest.created`, verified true/false). Exit 0/1/2. The signing key
+  stays off the API host (ADR-0027).
+- **Missed/failed-run alerts**: with `AUDIT_DIGEST_MAX_AGE_HOURS` (required in production, e.g. 26) the security monitor raises `audit.digest_overdue` (HIGH) and
+  `audit.digest_verification_failed` (CRITICAL).
+- Migration 0012: partial index for the newest run. Scheduling recipes (cron, systemd, Windows
+  Task Scheduler) in OPERATIONS §6a.
+
+### Fixed
+
+- **New critical advisory in development tooling**: GHSA-ghv9-86vm-4v8m, `cross-spawn` <7.1.0
+  (command injection on Windows when spawning batch files), via ESLint. Pinned to 7.1.2 with
+  `overrides` in `pnpm-workspace.yaml` (ESLint's range accepts it). Production dependencies were
+  not affected.
+- The picomatch advisory (GHSA-fc5q-39xc-vjpf) is no longer reported by `pnpm audit`: exception
+  removed, SEC-OPEN-020 closed. A second dev-only minimatch moderate (GHSA-c859-jr93-m5j4) is
+  recorded under SEC-OPEN-009 (non-blocking).
+
+### Tests
+
+- `audit-digests.test.ts`: the `run` job (create, re-verify, run record; a rewrite makes the next
+  run exit 1 with `verified: false`; usage errors exit 2) and the monitor rule (off by default;
+  one CRITICAL alert per failed run; OVERDUE when the last run is too old).
+- `env.test.ts`: `AUDIT_DIGEST_MAX_AGE_HOURS` required in production, bounded, off in development.
+
 ## [0.6.14-WMS] — 2026-11-18
 
 Fix for the owner's CI run of v0.6.13: `pnpm security:scan` failed because a new advisory was

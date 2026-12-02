@@ -105,5 +105,6 @@ candidate with a verified attestation has been produced.
 - An expired or over-long exception blocks; an exception for an advisory no longer reported is a
   warning (remove it). Moderate/low are reported only.
 
-Current exceptions: GHSA-fc5q-39xc-vjpf (picomatch, high, SEC-OPEN-020) and GHSA-g3hv-75wg-m249
-(minimatch, moderate, SEC-OPEN-009), both until 2026-12-31.
+Current exceptions: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (minimatch, moderate, SEC-OPEN-009),
+until 2026-12-31. Transitive security fixes that need no exception are pinned with `overrides`
+in `pnpm-workspace.yaml` (cross-spawn 7.1.2, 2026-12-02).

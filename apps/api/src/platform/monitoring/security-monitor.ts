@@ -181,7 +181,7 @@ export class SecurityMonitor {
     private readonly audit: AuditService,
     private readonly cfg: Pick<
       AppConfig,
-      'SECURITY_MONITOR_INTERVAL_SECONDS' | 'ALERT_WEBHOOK_URL' | 'ALERT_WEBHOOK_SECRET' | 'STEP_UP_MINUTES'
+      'SECURITY_MONITOR_INTERVAL_SECONDS' | 'ALERT_WEBHOOK_URL' | 'ALERT_WEBHOOK_SECRET' | 'STEP_UP_MINUTES' | 'AUDIT_DIGEST_MAX_AGE_HOURS'
     >,
     fetchImpl: typeof fetch = fetch,
   ) {
@@ -218,6 +218,7 @@ export class SecurityMonitor {
       for (const rule of COUNT_RULES) await this.evaluateCountRule(rule, result);
       await this.evaluateOutbox(result);
       await this.verifyChains(result);
+      await this.evaluateDigestRuns(result);
       await this.deliverPending(result);
       return result;
     } finally {
@@ -237,6 +238,44 @@ export class SecurityMonitor {
   /** Stops the periodic monitor. */
   stop(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  /**
+   * Scheduled audit digests (ADR-0033): the operator's daily `pnpm audit:digest run` records each
+   * run as `audit.digest.created` in the pre-authentication chain. Raises `audit.digest_overdue`
+   * (HIGH) when the latest run is older than AUDIT_DIGEST_MAX_AGE_HOURS or there is none, and
+   * `audit.digest_verification_failed` (CRITICAL) when the latest run's re-verification of the
+   * stored digests failed. One alert per missed period / failed run (dedupe key). Off when the
+   * setting is 0.
+   */
+  private async evaluateDigestRuns(result: MonitorRunResult): Promise<void> {
+    const maxHours = this.cfg.AUDIT_DIGEST_MAX_AGE_HOURS;
+    if (!maxHours) return;
+    const last = await this.database.systemTx((tx) =>
+      row<{ id: string; at: string; verified: string | null; overdue: boolean }>(
+        tx,
+        sql`SELECT id, occurred_at::text AS at, details->>'verified' AS verified,
+                   occurred_at < now() - make_interval(secs => ${maxHours * 3600}) AS overdue
+            FROM security_audit_log WHERE action = 'audit.digest.created' AND company_id IS NULL
+            ORDER BY occurred_at DESC LIMIT 1`,
+      ),
+    );
+    const count = (r: 'raised' | 'updated' | 'skipped') => {
+      if (r === 'raised') result.raised++;
+      else if (r === 'updated') result.updated++;
+    };
+    if (!last || last.overdue) {
+      count(
+        await this.raise(null, 'audit.digest_overdue', 'HIGH', 1, Math.max(1, Math.round(maxHours * 60)), {
+          key: `overdue:${last?.id ?? 'never'}`,
+          lastRunAt: last?.at ?? null,
+          maxAgeHours: maxHours,
+        }),
+      );
+    }
+    if (last && last.verified === 'false') {
+      count(await this.raise(null, 'audit.digest_verification_failed', 'CRITICAL', 1, 1, { key: `verify:${last.id}`, runAt: last.at }));
+    }
   }
 
   /**

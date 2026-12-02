@@ -56,12 +56,14 @@ installs use `--frozen-lockfile`. Registry: https://registry.npmjs.org/<package>
   OpenAPI generator (no decorator metadata reflection).
 - **react-router** — tiny hash router suffices (ADR-0007).
 
-## Security advisories (pnpm audit, 2026-11-18)
+## Security advisories (pnpm audit, 2026-12-02)
 
-| Advisory                                                    | Severity | Path                                                            | Runtime? | Decision                                                                        |
-| ----------------------------------------------------------- | -------- | --------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------- |
-| GHSA-g3hv-75wg-m249 minimatch ReDoS (<11.0.1)               | moderate | eslint, typescript-eslint (dev)                                 | No       | Accepted until 2026-12-31 (SEC-OPEN-009)                                        |
-| GHSA-fc5q-39xc-vjpf picomatch ReDoS (<=4.0.7, no patch yet) | high     | eslint/typescript-eslint, vite/vitest via tinyglobby/fdir (dev) | No       | Accepted until 2026-12-31 (SEC-OPEN-020; `docs/security/audit-exceptions.json`) |
+| Advisory                                                              | Severity | Path                            | Runtime? | Decision                                                                       |
+| --------------------------------------------------------------------- | -------- | ------------------------------- | -------- | ------------------------------------------------------------------------------ |
+| GHSA-g3hv-75wg-m249 minimatch ReDoS (<11.0.1)                         | moderate | eslint, typescript-eslint (dev) | No       | Accepted until 2026-12-31 (SEC-OPEN-009)                                       |
+| GHSA-fc5q-39xc-vjpf picomatch ReDoS                                   | high     | dev                             | No       | Closed 2026-12-02 — no longer reported by `pnpm audit` (SEC-OPEN-020)          |
+| GHSA-ghv9-86vm-4v8m cross-spawn command injection on Windows (<7.1.0) | critical | eslint (dev)                    | No       | **Fixed 2026-12-02**: `overrides: cross-spawn: 7.1.2` in `pnpm-workspace.yaml` |
+| GHSA-c859-jr93-m5j4 minimatch ReDoS (<=11.0.7)                        | moderate | eslint (dev)                    | No       | Accepted until 2026-12-31 (SEC-OPEN-009)                                       |
 
 No high/critical advisories. `pnpm security:scan` re-checks on every run (blocks HIGH/CRITICAL).
 

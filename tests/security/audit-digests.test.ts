@@ -1,7 +1,8 @@
 /**
  * @file Signed audit-chain digests (SEC-OPEN-008; ADR-0027): digest content and signature,
  * forgery/wrong-key/format rejection, detection of a CONSISTENT superuser rewrite that the hash
- * chain alone cannot see, truncation and plain tampering, and the CLI (key handling, exit codes).
+ * chain alone cannot see, truncation and plain tampering, and the CLI (key handling, exit codes),
+ * including the scheduled `run` job and the monitor's missed/failed-run alerts (ADR-0033).
  * @module tests/security
  */
 import { spawnSync } from 'node:child_process';
@@ -20,6 +21,7 @@ import {
   verifyDigestsAgainstDb,
 } from '../../apps/api/src/platform/audit/digest.js';
 import { createPrivateKey, createPublicKey } from 'node:crypto';
+import { SecurityMonitor } from '../../apps/api/src/platform/monitoring/security-monitor.js';
 import { startApp, tenant, type Tenant, type TestApp } from '../helpers/harness.js';
 
 let t: TestApp;
@@ -157,6 +159,74 @@ describe('CLI', () => {
 
     expect(run('verify').status).toBe(2);
     expect(run('frobnicate').status).toBe(2);
+  });
+
+  it('run (the scheduled job) creates, re-verifies every stored digest, records the run; tampering → exit 1 (ADR-0033)', async () => {
+    const D = await tenant(t, 'DIG-RUN', ['W1']);
+    await events(D.companyId, 3);
+    const keyDir = mkdtempSync(join(tmpdir(), 'autolemon-digest-key-'));
+    expect(run('keygen', '--out-dir', keyDir).status).toBe(0);
+    const key = join(
+      keyDir,
+      readdirSync(keyDir).find((f) => f.endsWith('.private.pem'))!,
+    );
+    const out = mkdtempSync(join(tmpdir(), 'autolemon-digest-run-'));
+    const scope = ['--chain', D.companyId];
+    const lastRun = async () =>
+      (
+        await t.owner.query<{ id: string; outcome: string; details: Record<string, unknown> }>(
+          `SELECT id, outcome, details FROM security_audit_log WHERE action = 'audit.digest.created' AND company_id IS NULL ORDER BY seq DESC LIMIT 1`,
+        )
+      ).rows[0]!;
+
+    const first = run('run', '--key', key, '--out-dir', out, ...scope);
+    expect(first.stderr).toBe('');
+    expect(first.status).toBe(0);
+    expect(first.stdout).toMatch(/^OK: wrote audit-digest-.*re-verified 1 digest/);
+    expect(await lastRun()).toMatchObject({ outcome: 'SUCCESS', details: { verified: true, digests: 1, problems: 0 } });
+    expect(JSON.stringify((await lastRun()).details)).not.toMatch(/PRIVATE KEY/);
+
+    await new Promise((r) => setTimeout(r, 1100)); // digest file names have one-second resolution
+    await events(D.companyId, 2);
+    expect(run('run', '--key', key, '--out-dir', out, ...scope).status).toBe(0);
+    expect(readdirSync(out)).toHaveLength(2);
+
+    // A rewrite after the first digest is caught by the next scheduled run.
+    await withTriggerOff(() =>
+      t.owner.query(`UPDATE security_audit_log SET details = '{"z":3}' WHERE chain_key = $1 AND seq = 2`, [D.companyId]),
+    );
+    await new Promise((r) => setTimeout(r, 1100));
+    const bad = run('run', '--key', key, '--out-dir', out, ...scope);
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toMatch(/CHAIN_BROKEN|HASH_MISMATCH/);
+    expect(bad.stdout).toMatch(/^FAILED: wrote audit-digest-.*re-verified 3 digest/);
+    const failed = await lastRun();
+    expect(failed).toMatchObject({ outcome: 'FAILURE', details: { verified: false } });
+
+    expect(run('run', '--out-dir', out).status).toBe(2); // no key
+    expect(run('run', '--key', key, '--out-dir', out, 'extra').status).toBe(2);
+
+    // Security monitor: off by default; with AUDIT_DIGEST_MAX_AGE_HOURS it alerts on the failed run
+    // (once) and, when the last run is older than the limit, on the missed schedule.
+    const digestAlerts = async (rule: string) =>
+      (
+        await t.owner.query<{ details: { key: string } }>(
+          `SELECT details FROM security_alerts WHERE rule = $1 AND company_id IS NULL ORDER BY first_seen_at`,
+          [rule],
+        )
+      ).rows;
+    await t.services.monitor.runOnce();
+    expect(await digestAlerts('audit.digest_verification_failed')).toHaveLength(0);
+    const daily = new SecurityMonitor(t.services.database, t.services.audit, { ...t.services.cfg, AUDIT_DIGEST_MAX_AGE_HOURS: 26 });
+    await daily.runOnce();
+    await daily.runOnce();
+    expect((await digestAlerts('audit.digest_verification_failed')).map((a) => a.details.key)).toEqual([`verify:${failed.id}`]);
+    expect(await digestAlerts('audit.digest_overdue')).toHaveLength(0); // the last run is recent
+
+    await new Promise((r) => setTimeout(r, 2000));
+    const strict = new SecurityMonitor(t.services.database, t.services.audit, { ...t.services.cfg, AUDIT_DIGEST_MAX_AGE_HOURS: 0.0005 }); // 1.8 s
+    await strict.runOnce();
+    expect((await digestAlerts('audit.digest_overdue')).map((a) => a.details.key)).toEqual([`overdue:${failed.id}`]);
   });
 });
 

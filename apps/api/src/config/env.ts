@@ -54,6 +54,11 @@ const EnvSchema = z.object({
    * only to a loopback address outside production. Requests are HMAC-signed with
    * ALERT_WEBHOOK_SECRET and carry no personal data.
    */
+  /**
+   * Alert when no successful scheduled audit digest (`pnpm audit:digest run`, ADR-0033) was
+   * recorded within this many hours; 0 disables the check (development). Required in production.
+   */
+  AUDIT_DIGEST_MAX_AGE_HOURS: z.coerce.number().min(0).max(168).default(0),
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   /** HMAC-SHA256 key for the webhook signature (≥ 32 characters; from the secrets manager). */
   ALERT_WEBHOOK_SECRET: z.string().min(32).optional(),
@@ -99,6 +104,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     if (!cfg.AUTH_THROTTLE_ENABLED) problems.push('AUTH_THROTTLE_ENABLED must be true in production');
     if (!cfg.ADMIN_PASSKEY_REQUIRED) problems.push('ADMIN_PASSKEY_REQUIRED must be true in production');
     if (cfg.TRUST_PROXY.trim().toLowerCase() === 'true') problems.push('TRUST_PROXY=true is forbidden; list proxy addresses');
+    if (!cfg.AUDIT_DIGEST_MAX_AGE_HOURS)
+      problems.push('AUDIT_DIGEST_MAX_AGE_HOURS must be set in production (e.g. 26: daily digest + margin)');
   }
   if (cfg.ALERT_WEBHOOK_URL) {
     const u = new URL(cfg.ALERT_WEBHOOK_URL);
@@ -131,6 +138,7 @@ export function describeConfig(cfg: AppConfig): Record<string, unknown> {
     webOrigin: cfg.WEB_ORIGIN,
     trustProxy: cfg.TRUST_PROXY !== 'false',
     alertWebhook: !!cfg.ALERT_WEBHOOK_URL,
+    auditDigestMaxAgeHours: cfg.AUDIT_DIGEST_MAX_AGE_HOURS,
   };
 }
 

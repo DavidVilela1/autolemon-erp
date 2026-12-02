@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.14
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.15
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10):** the entire autonomous WMS must be production-ready, verified
@@ -24,6 +24,8 @@ un-pack), T-24 (rename/deactivate; moving subtrees still unsupported), lots thro
 
 Owner-side, in parallel: push v0.6.8; branch protection; KMS choice; staging environment;
 breached-password corpus; penetration test (S-07); warehouse pilot (O-06).
+
+Done in v0.6.15: S-05 code part — daily `audit:digest run` job and missed/failed-run alerts (ADR-0033).
 
 Done in v0.6.13: T-11 picking contention, relocation lock ordering, incremental reconciliation, order-view fix (ADR-0032).
 

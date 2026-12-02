@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.14",
+  "version": "0.6.15",
   "updatedAt": "2026-11-16",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
@@ -342,19 +342,20 @@
     {
       "id": "S-05",
       "requiredResult": "Audit logs, retention, tamper resistance and security monitoring verified",
-      "verificationMethod": "Hash-chained audit with tamper detection; bounded retention purge; in-app security monitor (threshold rules, event alerts, incremental + daily full chain verification, signed webhook, one-way acknowledgement); Ed25519-signed off-site audit digests with verification that detects consistent rewrites and truncation",
+      "verificationMethod": "Hash-chained audit with tamper detection; bounded retention purge; in-app security monitor (threshold rules, event alerts, incremental + daily full chain verification, signed webhook, one-way acknowledgement); Ed25519-signed off-site audit digests with verification that detects consistent rewrites and truncation; scheduled daily job (audit:digest run: create + re-verify all stored digests + recorded run) with monitor alerts for a missed or failed run",
       "evidence": [
         "tests/security/isolation.test.ts",
         "tests/security/retention.test.ts",
         "tests/security/security-monitoring.test.ts",
         "docs/DECISIONS/ADR-0026-security-monitoring-and-alerts.md",
         "tests/security/audit-digests.test.ts",
-        "docs/DECISIONS/ADR-0027-signed-audit-digests.md"
+        "docs/DECISIONS/ADR-0027-signed-audit-digests.md",
+        "docs/DECISIONS/ADR-0033-scheduled-audit-digests.md"
       ],
-      "verifiedAt": "2026-11-12",
+      "verifiedAt": "2026-12-02",
       "reviewer": "Claude (AI developer, self-verification) — independent human reviewer: not assigned",
       "status": "FAIL",
-      "openAction": "Application-side alerting (v0.6.4) and signed digest tooling (v0.6.5) done. Still open: daily digest job + write-once storage, log shipping and paging/on-call deployed and verified in the target environment (O-05), independent review"
+      "openAction": "Application-side alerting (v0.6.4), signed digest tooling (v0.6.5) and the daily digest job with missed/failed-run alerts (v0.6.15, ADR-0033) done. Still open (owner/environment): schedule the job in the target environment with write-once storage and AUDIT_DIGEST_MAX_AGE_HOURS set, weekly verification from the write-once copy, log shipping and paging/on-call deployed and verified (O-05), independent review"
     },
     {
       "id": "S-06",

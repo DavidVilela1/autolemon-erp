@@ -1,4 +1,4 @@
-# Operations — AutoLemon ERP v0.6.14
+# Operations — AutoLemon ERP v0.6.15
 
 Owning module: operations. **Production deployment is not configured and not approved.** This
 document describes how the system is configured and operated, and what must exist first.
@@ -22,6 +22,7 @@ Validated at startup by `apps/api/src/config/env.ts` (invalid ⇒ process exits)
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` / `STEP_UP_MINUTES`           | 30 / 12 / 5                | policy                                                                                                                                                                              |
 | `WEBAUTHN_RP_ID`                                                                | host of WEB_ORIGIN         | registrable domain of WEB_ORIGIN                                                                                                                                                    |
 | `ADMIN_PASSKEY_REQUIRED`                                                        | false                      | must be true (admins: passkey only)                                                                                                                                                 |
+| `AUDIT_DIGEST_MAX_AGE_HOURS`                                                    | 0 (off)                    | **required**, e.g. 26 — alert when the daily `pnpm audit:digest run` has not succeeded within this many hours (§6a, ADR-0033)                                                       |
 | `KEY_PROVIDER`                                                                  | local-dev                  | `external-kms` (local-dev refused)                                                                                                                                                  |
 | `LOCAL_DEV_KEKS`, `CSRF_SECRET`                                                 | generated in dev           | CSRF secret from vault; no dev keyring                                                                                                                                              |
 | `ARGON2_MEMORY_KIB` / `ARGON2_ITERATIONS`                                       | 65536 / 3                  | benchmark on target hardware                                                                                                                                                        |
@@ -79,31 +80,53 @@ status, request id. No stack traces in responses. Ship to central store; retenti
 Weekly base-image rebuild; monthly dependency review; emergency path for critical advisories
 (72 h). Re-run `pnpm test:all` + `security:scan` + restore smoke before every release.
 
-## 6a. Signed audit digests (ADR-0027)
+## 6a. Signed audit digests (ADR-0027, ADR-0033)
 
-One-time: on the operator workstation or the job host (not the API host), outside the repository:
+**One-time**, on the job host or operator workstation (not the API host), outside the repository:
 
 ```bash
 pnpm audit:digest keygen --out-dir /secure/autolemon-digest-keys
 ```
 
 Keep the `*.private.pem` in the secrets manager of the digest job; give the `*.public.pem` to the
-auditor and store it next to the digests. Daily (cron / systemd timer / Task Scheduler), with the
-database variables of the API (read-only use of `APP_DATABASE_URL`):
+auditor and store it next to the digests.
+
+**Daily: the scheduled job.** One command creates the digest, re-verifies every digest already in
+the folder against the database, and records the run in the audit log (`audit.digest.created`)
+so the API can alert when it stops running. It uses the API's database variables (read-only use
+of `APP_DATABASE_URL`, plus one audit entry). Exit codes: 0 OK, 1 verification problem (SEV-1),
+2 usage/configuration error.
 
 ```bash
-pnpm audit:digest create --key /secure/autolemon-digest-keys/audit-digest-<id>.private.pem --out-dir /var/lib/autolemon/digests
-# then copy the new file to write-once storage (object lock, compliance mode, separate account)
+pnpm audit:digest run --key /secure/autolemon-digest-keys/audit-digest-<id>.private.pem --out-dir /var/lib/autolemon/digests
+# then copy the new file to write-once storage (object lock in compliance mode, separate account)
 ```
 
-Weekly and during any incident, from the write-once copy:
+Schedule it once a day, for example at 02:15:
+
+- **Linux cron**: `15 2 * * * cd /opt/autolemon-erp && pnpm audit:digest run --key … --out-dir … >> /var/log/autolemon-digest.log 2>&1`
+- **systemd**: a `oneshot` service running the command above (`WorkingDirectory=` the repository)
+  plus a timer with `OnCalendar=*-*-* 02:15:00` and `Persistent=true`.
+- **Windows Task Scheduler** (PowerShell, as the job account):
+
+  ```powershell
+  $a = New-ScheduledTaskAction -Execute 'pnpm.cmd' -WorkingDirectory 'C:\autolemon-erp' `
+       -Argument 'audit:digest run --key C:\secure\keys\audit-digest-<id>.private.pem --out-dir D:\autolemon\digests'
+  Register-ScheduledTask -TaskName 'AutoLemon audit digest' -Action $a -Trigger (New-ScheduledTaskTrigger -Daily -At 02:15)
+  ```
+
+Set **`AUDIT_DIGEST_MAX_AGE_HOURS=26`** on the API (required in production). The security monitor
+then raises `audit.digest_overdue` (HIGH) when no run was recorded within 26 hours, and
+`audit.digest_verification_failed` (CRITICAL) when the latest run found a problem. Both go to the
+alert channels (log, signed webhook).
+
+**Weekly and during any incident**, from the write-once copy, with the public key only:
 
 ```bash
 pnpm audit:digest verify --pub audit-digest-<id>.public.pem /path/to/digests
 ```
 
-Exit 1 (`HASH_MISMATCH`, `ENTRIES_MISSING`, `CHAIN_BROKEN`) is a SEV-1 (RUNBOOKS §4). Windows
-Task Scheduler: run `pnpm` with "Start in" set to the repository folder and the same arguments.
+Exit 1 (`HASH_MISMATCH`, `ENTRIES_MISSING`, `CHAIN_BROKEN`) is a SEV-1 (RUNBOOKS §4).
 
 ## 6. Incident handling (outline)
 

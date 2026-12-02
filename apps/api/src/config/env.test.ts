@@ -62,8 +62,22 @@ describe('loadConfig', () => {
         DB_SSL: 'verify-full',
         WEB_ORIGIN: 'https://erp.example',
         ADMIN_PASSKEY_REQUIRED: 'true',
+        AUDIT_DIGEST_MAX_AGE_HOURS: '26',
       }).NODE_ENV,
     ).toBe('production');
+  });
+  it('requires the scheduled audit digest check in production (ADR-0033)', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      KEY_PROVIDER: 'external-kms',
+      DB_SSL: 'verify-full',
+      WEB_ORIGIN: 'https://erp.example',
+      ADMIN_PASSKEY_REQUIRED: 'true',
+    };
+    expect(() => loadConfig(prod)).toThrow(/AUDIT_DIGEST_MAX_AGE_HOURS must be set in production/);
+    expect(() => loadConfig({ ...prod, AUDIT_DIGEST_MAX_AGE_HOURS: '200' })).toThrow();
+    expect(loadConfig(base).AUDIT_DIGEST_MAX_AGE_HOURS).toBe(0); // off in development
   });
   it('requires the admin passkey policy in production', () => {
     expect(() =>
