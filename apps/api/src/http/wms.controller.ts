@@ -21,6 +21,7 @@ import {
   CreateContainerInput,
   CreateCountInput,
   CreateFamilyInput,
+  CreateSupplierInput,
   CreateInboundInput,
   CreateNodeInput,
   CreateOutboundInput,
@@ -33,6 +34,7 @@ import {
   DispatchTransferInput,
   ExecuteReplenishmentInput,
   FoundStockInput,
+  InboundCostsInput,
   LedgerExportQuery,
   LedgerQuery,
   MinStockInput,
@@ -114,6 +116,18 @@ export class WmsCompanyController {
   @Get('brands')
   brands(@Req() req: AppRequest) {
     return this.s.skus.brands(actorOf(req));
+  }
+
+  /** Suppliers. */
+  @Get('suppliers')
+  suppliers(@Req() req: AppRequest) {
+    return this.s.skus.suppliers(actorOf(req));
+  }
+
+  /** Add a supplier. */
+  @Post('suppliers')
+  createSupplier(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.skus.createSupplier(actorOf(req), parse(CreateSupplierInput, body));
   }
 
   /** Families and sub-families. */
@@ -308,6 +322,10 @@ export class WmsWarehouseController {
   @Put('inbound/:id/lines')
   inboundLines(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string, @Body() body: unknown) {
     return this.s.inbound.replaceLines(actorOf(req), uuidParam(wh), uuidParam(id), idemKey(req), parse(ReplaceInboundLinesInput, body));
+  }
+  @Put('inbound/:id/costs')
+  inboundCosts(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.inbound.setCosts(actorOf(req), uuidParam(wh), uuidParam(id), idemKey(req), parse(InboundCostsInput, body));
   }
   @Post('inbound/:id/release')
   @HttpCode(200)

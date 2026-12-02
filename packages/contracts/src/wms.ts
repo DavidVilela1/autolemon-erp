@@ -103,6 +103,24 @@ const WeightKg = z
   .transform((v) => (typeof v === 'number' ? String(v) : v.trim().replace(',', '.')))
   .refine((s) => /^\d{1,6}(\.\d{1,3})?$/.test(s) && Number(s) > 0, 'Peso inválido (kg, máx. 3 casas decimais)');
 
+/** Decimal typed by a person: a comma is accepted as the decimal separator. */
+const decimalText = (v: string | number) => (typeof v === 'number' ? String(v) : v.trim().replace(',', '.'));
+/** Unit cost in EUR without IVA (up to 4 decimals). */
+export const UnitCost = z
+  .union([z.number(), z.string()])
+  .transform(decimalText)
+  .refine((s) => /^\d{1,10}(\.\d{1,4})?$/.test(s), 'Custo inválido (€, máx. 4 casas decimais)');
+/** Markup on cost in percent (sale price without IVA = cost × (1 + margin/100)), 0–10 000. */
+export const MarginPct = z
+  .union([z.number(), z.string()])
+  .transform(decimalText)
+  .refine((s) => /^\d{1,5}(\.\d{1,2})?$/.test(s) && Number(s) <= 10000, 'Margem inválida (%, máx. 2 casas decimais)');
+/** IVA rate applied to costs and prices: mainland Portugal standard rate (owner, 2026-12-02). */
+export const VAT_RATE = '0.23';
+
+/** Supplier (simple list; purchasing is a later module). */
+export const CreateSupplierInput = z.object({ name: SafeLine(120).refine((s) => s.length > 0, 'Nome obrigatório') }).strict();
+
 /** Minimum stock of an article in one warehouse ("Stock baixo" at or below it). */
 export const MinStockInput = z.object({ warehouseId: Uuid, minQty: Qty.nullable() }).strict();
 
@@ -119,6 +137,7 @@ export const CreateSkuInput = z
     tecdocRef: ArticleRef.optional(),
     familyId: Uuid.optional(),
     weightKg: WeightKg.optional(),
+    marginPct: MarginPct.optional(),
     baseUom: z
       .string()
       .regex(/^[A-Z]{1,8}$/)
@@ -156,6 +175,7 @@ export const UpdateSkuInput = z
     tecdocRef: ArticleRef.nullable().optional(),
     familyId: Uuid.nullable().optional(),
     weightKg: WeightKg.nullable().optional(),
+    marginPct: MarginPct.nullable().optional(),
   })
   .strict()
   .refine((o) => Object.keys(o).length > 0, 'Nada para alterar');
@@ -243,8 +263,9 @@ export const CreateInboundInput = z
     kind: z.enum(['EXPECTED', 'UNPLANNED']),
     externalRef: SafeLine(80).optional(),
     note: SafeText(500).optional(),
+    supplierId: Uuid.optional(),
     lines: z
-      .array(z.object({ skuId: Uuid, qtyExpected: Qty }).strict())
+      .array(z.object({ skuId: Uuid, qtyExpected: Qty, unitCost: UnitCost.optional() }).strict())
       .max(500)
       .default([]),
   })
@@ -252,7 +273,21 @@ export const CreateInboundInput = z
 
 /** Replace lines of a DRAFT inbound document (self-service draft correction). */
 export const ReplaceInboundLinesInput = z
-  .object({ lines: z.array(z.object({ skuId: Uuid, qtyExpected: Qty }).strict()).max(500) })
+  .object({ lines: z.array(z.object({ skuId: Uuid, qtyExpected: Qty, unitCost: UnitCost.optional() }).strict()).max(500) })
+  .strict();
+
+/**
+ * Administrator only: set the supplier and the unit costs of an inbound document, in any state
+ * except cancelled (the invoice often arrives after the goods). null clears a cost.
+ */
+export const InboundCostsInput = z
+  .object({
+    supplierId: Uuid.nullable().optional(),
+    lines: z
+      .array(z.object({ lineId: Uuid, unitCost: UnitCost.nullable() }).strict())
+      .max(500)
+      .default([]),
+  })
   .strict();
 
 /** Receive (possibly partial) quantities into a staging/inspection node. */

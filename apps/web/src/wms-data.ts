@@ -47,7 +47,22 @@ export interface SkuRow {
   status: string;
   barcodes: Array<{ barcode: string; uom: string; qtyPerUom: string }>;
   minStock: Array<{ warehouseId: string; minQty: string }>;
+  lastSupplier: string | null;
+  /** Present for administrators only (cost, margin and prices are admin-only). */
+  marginPct?: string | null;
+  lastCost?: string | null;
+  lastCostWithVat?: string | null;
+  salePrice?: string | null;
+  salePriceWithVat?: string | null;
 }
+
+/** Supplier (simple list). */
+export interface SupplierRow {
+  id: string;
+  name: string;
+}
+/** Loads the company's suppliers. */
+export const loadSuppliers = () => api<SupplierRow[]>('GET', '/api/wms/suppliers');
 
 /** Article family or sub-family (parentId set). */
 export interface FamilyRow {

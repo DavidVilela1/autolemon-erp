@@ -3,7 +3,7 @@
  * @module contracts
  */
 import { describe, expect, it } from 'vitest';
-import { ArticleRef, Barcode, Code, CreateSkuInput, HolderRef, normaliseRef, Qty, SafeLine, Uuid } from './index.js';
+import { ArticleRef, Barcode, Code, CreateSkuInput, HolderRef, MarginPct, normaliseRef, Qty, SafeLine, UnitCost, Uuid } from './index.js';
 
 describe('contracts', () => {
   it('normalises and bounds quantities', () => {
@@ -22,6 +22,13 @@ describe('contracts', () => {
     expect(ArticleRef.parse('a\tb')).toBe('A B'); // pasted whitespace becomes one space
     expect(Barcode.parse(' SC 77 1 ')).toBe('SC 77 1');
     expect(Barcode.safeParse('A\tB').success).toBe(false);
+  });
+  it('costs and margins accept a decimal comma and stay within bounds', () => {
+    expect(UnitCost.parse('12,5')).toBe('12.5');
+    expect(UnitCost.parse(0)).toBe('0');
+    for (const bad of ['-1', '1.23456', 'abc', '1e3']) expect(UnitCost.safeParse(bad).success).toBe(false);
+    expect(MarginPct.parse('33,33')).toBe('33.33');
+    for (const bad of ['-5', '10000.01', '1.234']) expect(MarginPct.safeParse(bad).success).toBe(false);
   });
   it('rejects control characters but keeps markup as literal text', () => {
     expect(SafeLine(50).safeParse('a\nb').success).toBe(false);

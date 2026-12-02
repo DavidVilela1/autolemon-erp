@@ -5,7 +5,8 @@
  * @module wms
  *
  * The article master is company-level (shared by all warehouses of a tenant). The TecDoc
- * reference is plain text: there is no catalogue integration.
+ * reference is plain text: there is no catalogue integration. Suppliers and margins (ADR-0035)
+ * live here too; costs come from receipt lines (inbound).
  */
 import { randomUUID } from 'node:crypto';
 import { type SQL, sql } from 'drizzle-orm';
@@ -13,14 +14,16 @@ import type { z } from 'zod';
 import {
   AddEquivalenceInput,
   CreateFamilyInput,
+  CreateSupplierInput,
   CreateSkuInput,
   MinStockInput,
   normaliseRef,
   RenameFamilyInput,
   SkuQuery,
   UpdateSkuInput,
+  VAT_RATE,
 } from '@autolemon/contracts';
-import { Conflict, NotFound, ValidationFailed } from '../common/errors.js';
+import { Conflict, Forbidden, NotFound, ValidationFailed } from '../common/errors.js';
 import { CsvError, isFormulaLike, parseCsv } from '../common/csv.js';
 import type { Database, Tx } from '../db/database.js';
 import { one, row, rows } from '../db/database.js';
@@ -35,15 +38,39 @@ type SkuInput = z.infer<typeof CreateSkuInput>;
 /** Brand as the database compares it (`brand_norm`, migration 0013). */
 const brandNorm = (brand: string) => sql`regexp_replace(upper(btrim(${brand}::text)), '\\s+', ' ', 'g')`;
 
-/** Article columns returned by the list and detail endpoints. */
-const ARTICLE_COLUMNS = sql`s.id, s.code, s.brand, s.description, s.ref2, s.tecdoc_ref AS "tecdocRef", s.family_id AS "familyId",
-  f.name AS "familyName", pf.name AS "parentFamilyName", s.weight_kg::text AS "weightKg", s.base_uom AS "baseUom",
-  s.tracking, s.status, s.attributes,
+/**
+ * Article columns returned by the list and detail endpoints. Cost, margin and prices are added
+ * for administrators only (owner rule, 2026-12-02); the last supplier is visible to everyone.
+ * Last cost = unit cost of the most recent receipt line that has one; sale price without IVA =
+ * last cost × (1 + margin/100), rounded to cents; IVA is applied to the rounded net price.
+ */
+const articleColumns = (admin: boolean) => sql`s.id, s.code, s.brand, s.description, s.ref2, s.tecdoc_ref AS "tecdocRef",
+  s.family_id AS "familyId", f.name AS "familyName", pf.name AS "parentFamilyName", s.weight_kg::text AS "weightKg",
+  s.base_uom AS "baseUom", s.tracking, s.status, s.attributes,
   coalesce((SELECT json_agg(json_build_object('barcode', b.barcode, 'uom', b.uom, 'qtyPerUom', b.qty_per_uom) ORDER BY b.barcode)
     FROM sku_barcodes b WHERE b.sku_id = s.id), '[]') AS barcodes,
   coalesce((SELECT json_agg(json_build_object('warehouseId', m.warehouse_id, 'minQty', m.min_qty::text) ORDER BY m.warehouse_id)
-    FROM sku_min_stock m WHERE m.sku_id = s.id), '[]') AS "minStock"`;
-const ARTICLE_FROM = sql`skus s LEFT JOIN sku_families f ON f.id = s.family_id LEFT JOIN sku_families pf ON pf.id = f.parent_id`;
+    FROM sku_min_stock m WHERE m.sku_id = s.id), '[]') AS "minStock",
+  ls.name AS "lastSupplier", ls.at AS "lastSupplierAt"
+  ${
+    admin
+      ? sql`, s.margin_pct::text AS "marginPct", lc.unit_cost::text AS "lastCost", lc.at AS "lastCostAt",
+          round(lc.unit_cost * (1 + ${VAT_RATE}::numeric), 4)::text AS "lastCostWithVat",
+          round(lc.unit_cost * (1 + s.margin_pct / 100), 2)::text AS "salePrice",
+          round(round(lc.unit_cost * (1 + s.margin_pct / 100), 2) * (1 + ${VAT_RATE}::numeric), 2)::text AS "salePriceWithVat"`
+      : sql``
+  }`;
+const ARTICLE_FROM = sql`skus s LEFT JOIN sku_families f ON f.id = s.family_id LEFT JOIN sku_families pf ON pf.id = f.parent_id
+  LEFT JOIN LATERAL (SELECT l.unit_cost, l.last_received_at AS at FROM inbound_lines l
+    WHERE l.sku_id = s.id AND l.last_received_at IS NOT NULL AND l.unit_cost IS NOT NULL ORDER BY l.last_received_at DESC LIMIT 1) lc ON true
+  LEFT JOIN LATERAL (SELECT sp.name, l.last_received_at AS at FROM inbound_lines l
+    JOIN inbound_orders o ON o.id = l.inbound_id JOIN suppliers sp ON sp.id = o.supplier_id
+    WHERE l.sku_id = s.id AND l.last_received_at IS NOT NULL ORDER BY l.last_received_at DESC LIMIT 1) ls ON true`;
+
+/** Margin is a price setting: administrators only. */
+const assertMarginAllowed = (actor: Actor, marginPct: unknown) => {
+  if (marginPct !== undefined && actor.role !== 'ADMIN') throw new Forbidden('margin_admin_only', 'Só administradores definem a margem');
+};
 
 /** Article master use cases: articles, families, minimum stock and equivalences. */
 export class SkuService {
@@ -66,7 +93,7 @@ export class SkuService {
     return this.database.tenantTx(companyScope(actor), (tx) =>
       rows(
         tx,
-        sql`SELECT ${ARTICLE_COLUMNS}
+        sql`SELECT ${articleColumns(actor.role === 'ADMIN')}
             FROM ${ARTICLE_FROM}
             WHERE s.company_id = ${actor.companyId}
               AND (${f.brand ?? null}::text IS NULL OR s.brand_norm = ${brandNorm(f.brand ?? '')})
@@ -87,7 +114,11 @@ export class SkuService {
   async get(actor: Actor, id: string) {
     requirePermission(actor, 'wms.view');
     return this.database.tenantTx(companyScope(actor), async (tx) => {
-      const a = await one<Record<string, unknown>>(tx, sql`SELECT ${ARTICLE_COLUMNS} FROM ${ARTICLE_FROM} WHERE s.id = ${id}`, 'Artigo');
+      const a = await one<Record<string, unknown>>(
+        tx,
+        sql`SELECT ${articleColumns(actor.role === 'ADMIN')} FROM ${ARTICLE_FROM} WHERE s.id = ${id}`,
+        'Artigo',
+      );
       const equivalences = await rows(
         tx,
         sql`SELECT m.id, m.brand, m.reference, s2.id AS "skuId", s2.description
@@ -116,6 +147,7 @@ export class SkuService {
   /** Creates an article with optional barcodes and minimum stock per warehouse. */
   async create(actor: Actor, input: SkuInput) {
     requirePermission(actor, 'wms.sku.manage');
+    assertMarginAllowed(actor, input.marginPct);
     for (const m of input.minStock) this.assertWarehouse(actor, m.warehouseId);
     return this.database.tenantTx(companyScope(actor), (tx) => this.insert(tx, actor.companyId, input));
   }
@@ -123,9 +155,9 @@ export class SkuService {
   private async insert(tx: Tx, companyId: string, input: SkuInput) {
     const s = await one<{ id: string }>(
       tx,
-      sql`INSERT INTO skus (company_id, code, brand, description, ref2, tecdoc_ref, family_id, weight_kg, base_uom, tracking, attributes)
+      sql`INSERT INTO skus (company_id, code, brand, description, ref2, tecdoc_ref, family_id, weight_kg, margin_pct, base_uom, tracking, attributes)
           VALUES (${companyId}, ${input.code}, ${input.brand}, ${input.description}, ${input.ref2 ?? null}, ${input.tecdocRef ?? null},
-            ${input.familyId ?? null}, ${input.weightKg ?? null}::numeric, ${input.baseUom}, ${input.tracking},
+            ${input.familyId ?? null}, ${input.weightKg ?? null}::numeric, ${input.marginPct ?? null}::numeric, ${input.baseUom}, ${input.tracking},
             ${JSON.stringify(input.attributes ?? {})}::jsonb)
           RETURNING id`,
     );
@@ -147,6 +179,7 @@ export class SkuService {
   /** Edits an article's data. Equivalences follow the new Brand + Reference automatically. */
   async update(actor: Actor, id: string, input: z.infer<typeof UpdateSkuInput>) {
     requirePermission(actor, 'wms.sku.manage');
+    assertMarginAllowed(actor, input.marginPct);
     const cols: Record<string, SQL> = {
       code: sql`code = ${input.code ?? null}`,
       brand: sql`brand = ${input.brand ?? null}`,
@@ -155,6 +188,7 @@ export class SkuService {
       tecdocRef: sql`tecdoc_ref = ${input.tecdocRef ?? null}`,
       familyId: sql`family_id = ${input.familyId ?? null}::uuid`,
       weightKg: sql`weight_kg = ${input.weightKg ?? null}::numeric`,
+      marginPct: sql`margin_pct = ${input.marginPct ?? null}::numeric`,
     };
     const sets = Object.keys(input).map((k) => cols[k]!);
     return this.database.tenantTx(companyScope(actor), async (tx) => {
@@ -247,6 +281,22 @@ export class SkuService {
       );
       return { removed: equivalenceId };
     });
+  }
+
+  /** Suppliers of the company (simple list). */
+  async suppliers(actor: Actor) {
+    requirePermission(actor, 'wms.view');
+    return this.database.tenantTx(companyScope(actor), (tx) =>
+      rows(tx, sql`SELECT id, name FROM suppliers WHERE company_id = ${actor.companyId} ORDER BY name_norm`),
+    );
+  }
+
+  /** Adds a supplier (unique name ignoring case and spaces). */
+  async createSupplier(actor: Actor, input: z.infer<typeof CreateSupplierInput>) {
+    requirePermission(actor, 'wms.inbound.manage');
+    return this.database.tenantTx(companyScope(actor), (tx) =>
+      one<{ id: string }>(tx, sql`INSERT INTO suppliers (company_id, name) VALUES (${actor.companyId}, ${input.name}) RETURNING id`),
+    );
   }
 
   /** Families and sub-families with their article counts. */

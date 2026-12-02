@@ -13,8 +13,14 @@
  */
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import type { CompletePutawayInput, CreateInboundInput, ReceiveInput, ReplaceInboundLinesInput } from '@autolemon/contracts';
-import { Conflict, NotFound, ValidationFailed } from '../common/errors.js';
+import type {
+  CompletePutawayInput,
+  CreateInboundInput,
+  InboundCostsInput,
+  ReceiveInput,
+  ReplaceInboundLinesInput,
+} from '@autolemon/contracts';
+import { Conflict, Forbidden, NotFound, ValidationFailed } from '../common/errors.js';
 import { one, row, rows } from '../db/database.js';
 import type { Actor } from '../platform/authz/actor.js';
 import {
@@ -45,6 +51,13 @@ interface InboundRow {
   status: string;
 }
 
+/** Costs are visible to and set by administrators only (owner rule, 2026-12-02). */
+function assertCostsAllowed(actor: Actor, lines: Array<{ unitCost?: string }>) {
+  if (actor.role !== 'ADMIN' && lines.some((l) => l.unitCost !== undefined)) {
+    throw new Forbidden('inbound_costs_admin_only', 'Só administradores veem e definem custos');
+  }
+}
+
 /** Inbound and putaway use cases. */
 export class InboundService {
   constructor(private readonly runner: WmsRunner) {}
@@ -55,6 +68,7 @@ export class InboundService {
       rows(
         ctx.tx,
         sql`SELECT o.id, o.number, o.kind, o.status, o.external_ref AS "externalRef", o.created_at AS "createdAt",
+              (SELECT sp.name FROM suppliers sp WHERE sp.id = o.supplier_id) AS supplier,
               coalesce(sum(l.qty_expected), 0.000)::text AS "qtyExpected", coalesce(sum(l.qty_received), 0.000)::text AS "qtyReceived"
             FROM inbound_orders o LEFT JOIN inbound_lines l ON l.inbound_id = o.id
             WHERE o.warehouse_id = ${warehouseId} GROUP BY o.id ORDER BY o.created_at DESC LIMIT 200`,
@@ -67,15 +81,18 @@ export class InboundService {
     return this.runner.read(actor, warehouseId, 'wms.view', async (ctx) => {
       const header = await one<Record<string, unknown>>(
         ctx.tx,
-        sql`SELECT id, number, kind, status, external_ref AS "externalRef", note, created_at AS "createdAt", closed_at AS "closedAt"
-            FROM inbound_orders WHERE id = ${id} AND warehouse_id = ${warehouseId}`,
+        sql`SELECT o.id, o.number, o.kind, o.status, o.external_ref AS "externalRef", o.note, o.created_at AS "createdAt",
+              o.closed_at AS "closedAt", o.supplier_id AS "supplierId", sp.name AS supplier
+            FROM inbound_orders o LEFT JOIN suppliers sp ON sp.id = o.supplier_id
+            WHERE o.id = ${id} AND o.warehouse_id = ${warehouseId}`,
         'Entrada',
       );
       const lines = await rows(
         ctx.tx,
-        sql`SELECT l.id, l.line_no AS "lineNo", l.sku_id AS "skuId", s.code AS "skuCode", s.description,
+        sql`SELECT l.id, l.line_no AS "lineNo", l.sku_id AS "skuId", s.code AS "skuCode", s.brand, s.description,
               l.qty_expected::text AS "qtyExpected", l.qty_received::text AS "qtyReceived", l.qty_damaged::text AS "qtyDamaged",
               l.qty_short::text AS "qtyShort", l.qty_excess::text AS "qtyExcess"
+              ${actor.role === 'ADMIN' ? sql`, l.unit_cost::text AS "unitCost"` : sql``}
             FROM inbound_lines l JOIN skus s ON s.id = l.sku_id WHERE l.inbound_id = ${id} ORDER BY l.line_no`,
       );
       return { ...header, lines };
@@ -84,6 +101,7 @@ export class InboundService {
 
   /** Creates an inbound document (EXPECTED → DRAFT, UNPLANNED → OPEN). */
   async create(actor: Actor, warehouseId: string, key: string, input: z.infer<typeof CreateInboundInput>) {
+    assertCostsAllowed(actor, input.lines);
     return this.runner.command(actor, warehouseId, 'wms.inbound.manage', key, 'inbound.create', input, async (ctx) => {
       if (input.kind === 'EXPECTED' && input.lines.length === 0) {
         throw new ValidationFailed([{ path: 'lines', message: 'Entrada prevista requer linhas' }]);
@@ -91,9 +109,9 @@ export class InboundService {
       const number = await nextDocNumber(ctx, await warehouseCode(ctx), 'ENT');
       const o = await one<{ id: string }>(
         ctx.tx,
-        sql`INSERT INTO inbound_orders (company_id, warehouse_id, number, kind, status, external_ref, note, created_by)
+        sql`INSERT INTO inbound_orders (company_id, warehouse_id, number, kind, status, external_ref, note, supplier_id, created_by)
             VALUES (${ctx.companyId}, ${warehouseId}, ${number}, ${input.kind}, ${input.kind === 'EXPECTED' ? 'DRAFT' : 'OPEN'},
-              ${input.externalRef ?? null}, ${input.note ?? null}, ${actor.userId}) RETURNING id`,
+              ${input.externalRef ?? null}, ${input.note ?? null}, ${input.supplierId ?? null}, ${actor.userId}) RETURNING id`,
       );
       await this.writeLines(ctx, o.id, input.lines);
       return { id: o.id, number };
@@ -102,6 +120,7 @@ export class InboundService {
 
   /** Replaces the lines of a DRAFT document (self-service correction before release). */
   async replaceLines(actor: Actor, warehouseId: string, id: string, key: string, input: z.infer<typeof ReplaceInboundLinesInput>) {
+    assertCostsAllowed(actor, input.lines);
     return this.runner.command(actor, warehouseId, 'wms.inbound.manage', key, 'inbound.replace_lines', { id, ...input }, async (ctx) => {
       const o = await this.lockInbound(ctx, id);
       if (o.status !== 'DRAFT') throw new Conflict('Só rascunhos podem ser editados', 'INVALID_STATE');
@@ -115,7 +134,8 @@ export class InboundService {
         const match = existing.find((e) => e.sku_id === l.skuId);
         if (match)
           await ctx.tx.execute(
-            sql`UPDATE inbound_lines SET qty_expected = qty_expected + ${l.qtyExpected}::numeric WHERE id = ${match.id}`,
+            sql`UPDATE inbound_lines SET qty_expected = qty_expected + ${l.qtyExpected}::numeric,
+                  unit_cost = coalesce(${l.unitCost ?? null}::numeric, unit_cost) WHERE id = ${match.id}`,
           );
         else await this.writeLines(ctx, id, [l]);
       }
@@ -173,12 +193,15 @@ export class InboundService {
           const pos = await ensurePosition(ctx, { skuId: line.sku_id, holder: damagedHolder, status: 'DAMAGED', lot });
           await applyDelta(ctx, txnId, pos, qty);
           await ctx.tx.execute(
-            sql`UPDATE inbound_lines SET qty_received = qty_received + ${qty}::numeric, qty_damaged = qty_damaged + ${qty}::numeric WHERE id = ${line.id}`,
+            sql`UPDATE inbound_lines SET qty_received = qty_received + ${qty}::numeric, qty_damaged = qty_damaged + ${qty}::numeric,
+                  last_received_at = clock_timestamp() WHERE id = ${line.id}`,
           );
         } else {
           const pos = await ensurePosition(ctx, { skuId: line.sku_id, holder: staging, status: 'RECEIVED', lot });
           await applyDelta(ctx, txnId, pos, qty);
-          await ctx.tx.execute(sql`UPDATE inbound_lines SET qty_received = qty_received + ${qty}::numeric WHERE id = ${line.id}`);
+          await ctx.tx.execute(
+            sql`UPDATE inbound_lines SET qty_received = qty_received + ${qty}::numeric, last_received_at = clock_timestamp() WHERE id = ${line.id}`,
+          );
           const t = await one<{ id: string }>(
             ctx.tx,
             sql`INSERT INTO putaway_tasks (company_id, warehouse_id, source_type, source_id, sku_id, source_position_id, qty_total)
@@ -190,6 +213,29 @@ export class InboundService {
       await ctx.tx.execute(sql`UPDATE inbound_orders SET status = 'RECEIVING' WHERE id = ${id}`);
       await emitEvent(ctx, 'wms.inbound.received', 'inbound', id, { txnId, lines: input.lines.length });
       return { txnId, putawayTaskIds: tasks, received };
+    });
+  }
+
+  /**
+   * Administrator only: supplier and unit costs of a document, in any state but cancelled. A cost
+   * set on an already received line becomes the article's last cost if that receipt is its latest.
+   */
+  async setCosts(actor: Actor, warehouseId: string, id: string, key: string, input: z.infer<typeof InboundCostsInput>) {
+    if (actor.role !== 'ADMIN') throw new Forbidden('inbound_costs_admin_only', 'Só administradores veem e definem custos');
+    return this.runner.command(actor, warehouseId, 'wms.inbound.manage', key, 'inbound.costs', { id, ...input }, async (ctx) => {
+      const o = await this.lockInbound(ctx, id);
+      if (o.status === 'CANCELLED') throw new Conflict('Documento anulado', 'INVALID_STATE');
+      if (input.supplierId !== undefined) {
+        await ctx.tx.execute(sql`UPDATE inbound_orders SET supplier_id = ${input.supplierId} WHERE id = ${id}`);
+      }
+      for (const l of input.lines) {
+        await one(
+          ctx.tx,
+          sql`UPDATE inbound_lines SET unit_cost = ${l.unitCost}::numeric WHERE id = ${l.lineId} AND inbound_id = ${id} RETURNING id`,
+          'Linha',
+        );
+      }
+      return { id };
     });
   }
 
@@ -302,13 +348,14 @@ export class InboundService {
     return o;
   }
 
-  private async writeLines(ctx: OpCtx, inboundId: string, lines: Array<{ skuId: string; qtyExpected: string }>) {
+  private async writeLines(ctx: OpCtx, inboundId: string, lines: Array<{ skuId: string; qtyExpected: string; unitCost?: string }>) {
     for (const l of lines) {
       await requireSku(ctx, l.skuId);
       await ctx.tx.execute(
-        sql`INSERT INTO inbound_lines (company_id, warehouse_id, inbound_id, line_no, sku_id, qty_expected)
+        sql`INSERT INTO inbound_lines (company_id, warehouse_id, inbound_id, line_no, sku_id, qty_expected, unit_cost)
             VALUES (${ctx.companyId}, ${ctx.warehouseId}, ${inboundId},
-              (SELECT coalesce(max(line_no), 0) + 1 FROM inbound_lines WHERE inbound_id = ${inboundId}), ${l.skuId}, ${l.qtyExpected}::numeric)`,
+              (SELECT coalesce(max(line_no), 0) + 1 FROM inbound_lines WHERE inbound_id = ${inboundId}), ${l.skuId}, ${l.qtyExpected}::numeric,
+              ${l.unitCost ?? null}::numeric)`,
       );
     }
   }

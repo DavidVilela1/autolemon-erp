@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.17
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.18
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
@@ -9,8 +9,8 @@ full system is usable; no production release until the gate passes. Status per c
 ## Now (owner request 2026-12-02) — WMS article and stock-screen changes
 
 - R1 article model — **done in v0.6.17** (ADR-0034).
-- R2 prices and receiving: last cost + last supplier at receiving, supplier list, general margin
-  → sale price, IVA 23 %, cost/price admin-only. Owner to answer: markup on cost or margin on price?
+- R2 prices and receiving — **done in v0.6.18** (ADR-0035; margin = markup on cost, per article;
+  no margin → no price).
 - R3 merged stock/search screen (Reference · Description · Stock · Availability) + product window.
 - R4 styling to the owner's SVG template.
 

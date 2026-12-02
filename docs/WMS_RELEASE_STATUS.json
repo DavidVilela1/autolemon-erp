@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.17",
+  "version": "0.6.18",
   "updatedAt": "2026-12-02",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
@@ -71,9 +71,10 @@
       "verificationMethod": "Integration tests; damaged/inspection receipt + audited quality release",
       "evidence": [
         "tests/integration/acceptance.test.ts #2",
-        "tests/integration/wms-completion.test.ts (R-01)"
+        "tests/integration/wms-completion.test.ts (R-01)",
+        "tests/integration/prices.test.ts (supplier and unit cost on receipts, last cost/supplier, admin-only costs)"
       ],
-      "verifiedAt": "2026-11-10",
+      "verifiedAt": "2026-12-02",
       "reviewer": "Claude (AI developer, self-verification) — independent human reviewer: not assigned",
       "status": "PASS",
       "openAction": "Operator pilot (O-06)"

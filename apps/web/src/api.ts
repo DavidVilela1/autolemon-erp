@@ -89,6 +89,15 @@ export function fmtQty(q: string | number | null | undefined): string {
   return Number.isFinite(n) ? n.toLocaleString('pt-PT', { maximumFractionDigits: 3 }) : String(q);
 }
 
+/** Formats euros for pt-PT ("15.99" → "15,99 €"); unit costs may show up to 4 decimals. */
+export function fmtMoney(v: string | null | undefined, maxDecimals = 2): string {
+  if (v === null || v === undefined || v === '') return '—';
+  const n = Number(v);
+  return Number.isFinite(n)
+    ? n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: maxDecimals })
+    : String(v);
+}
+
 /** Formats an ISO timestamp in Europe/Lisbon. */
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return '—';

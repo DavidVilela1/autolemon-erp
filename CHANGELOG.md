@@ -2,6 +2,36 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.18-WMS] — 2026-12-02
+
+Owner request, release R2 of the WMS article and stock-screen changes: costs, suppliers and sale
+prices (ADR-0035). Gate state stays **`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 · BLOCKED 10 ·
+NOT_RUN 1). One additive migration (0014).
+
+### Added
+
+- **Suppliers**: simple company list (`GET/POST /api/wms/suppliers`); an inbound document may
+  name its supplier. Receção: "Fornecedor" on a new entry and "Novo fornecedor".
+- **Unit cost per receipt line** (EUR without IVA, up to 4 decimals), set by an administrator on
+  a new entry or later with `PUT /api/wms/w/:wh/inbound/:id/costs` (also changes the supplier; any
+  state but cancelled).
+- **Last cost and last supplier** of each article, from its most recent receipt (a cost added
+  later is picked up automatically).
+- **Margin per article** = markup on cost (owner's answer): sale price without IVA = last cost ×
+  (1 + margin), rounded to cents; with IVA 23 % on the rounded net. No margin or no cost → no
+  sale price.
+- Artigos: "Últ. fornecedor" for everyone; "Custo", "Margem", "PVP s/ IVA", "PVP c/ IVA" and the
+  margin field for administrators only. Receção: cost column and "Guardar custos" for
+  administrators; lines show reference and brand.
+- Seed: a supplier, margins and one costed delivery in Porto.
+- Tests: `tests/integration/prices.test.ts` (5); unit tests for cost/margin input; e2e adds a
+  supplier, a cost and checks the price with IVA.
+
+### Security
+
+- Costs, margins and prices are **administrator-only in the API**: staff responses omit the
+  fields; staff sending a cost or a margin get 403.
+
 ## [0.6.17-WMS] — 2026-12-02
 
 Owner request, release R1 of the WMS article and stock-screen changes. Gate state stays
@@ -42,6 +72,8 @@ weight_kg, barcode`.
   `POST /api/wms/families/:id/remove`.
 - UI (Artigos): filters, edit panel (data, minimum stock for the active warehouse,
   equivalences), families panel. Seed: example families, weights, minimums and one equivalence.
+- Artigos shows weight and minimum stock like other quantities (`2`, `1,25`), not `2.000`; the
+  edit fields show `2`, not `2.000` (owner report, same day).
 - Tests: `tests/integration/articles.test.ts` (9 tests); e2e covers family creation, article edit
   and an equivalence.
 

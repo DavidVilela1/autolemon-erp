@@ -104,6 +104,7 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   const editor = page.getByRole('region', { name: 'Editar artigo' });
   await editor.getByLabel('Família').selectOption({ label: 'Travagem E2E' });
   await editor.getByLabel(/Stock mínimo/).fill('3');
+  await editor.getByLabel('Margem (%)').fill('30');
   await editor.getByRole('button', { name: 'Guardar' }).click();
   await expect(editor.getByText('Artigo guardado.')).toBeVisible();
   await editor.getByLabel('Marca equivalente').fill('Original');
@@ -114,10 +115,15 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
 
   // --- receiving with scanner input
   await go(page, 'Receção', 'Receção');
+  await page.getByLabel('Novo fornecedor').fill('Fornecedor E2E');
+  await page.getByRole('button', { name: 'Adicionar fornecedor' }).click();
+  await expect(page.getByText('Fornecedor adicionado.')).toBeVisible();
   await page
     .getByLabel('Artigo previsto (vazio = não planeada)')
     .selectOption({ label: 'BRK-E2E · MarcaE2E · <img src=x onerror="window.__xss=1">Pastilhas' });
   await page.getByRole('textbox', { name: 'Quantidade prevista' }).fill('5');
+  await page.getByLabel('Custo unitário s/ IVA (€)').fill('10');
+  await expect(page.getByLabel('Fornecedor', { exact: true })).toHaveValue(/.+/); // the new supplier is preselected
   await page.getByRole('button', { name: 'Criar' }).click();
   await expect(page.getByText('Entrada criada.')).toBeVisible();
   await page.getByLabel('Cais de receção').selectOption({ label: 'REC (STAGING)' });
@@ -128,6 +134,10 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await expect(page.getByText('Recebido 4 × 5600000009999.')).toBeVisible();
   await page.getByRole('button', { name: 'Fechar receção' }).click();
   await expect(page.getByText(/faltas\/excessos registados/)).toBeVisible();
+  // Cost 10 € + 30 % = 13,00 € + IVA 23 % = 15,99 €, shown to the administrator.
+  await go(page, 'Artigos', 'Artigos');
+  await expect(page.getByRole('row', { name: /BRK-E2E/ })).toContainText('15,99');
+  await expect(page.getByRole('row', { name: /BRK-E2E/ })).toContainText('Fornecedor E2E');
 
   // --- putaway
   await go(page, 'Arrumação', 'Arrumação');

@@ -4,7 +4,7 @@
  * @module web/pages
  */
 import { useState } from 'react';
-import { api, fmtQty } from '../api';
+import { api, fmtMoney, fmtQty } from '../api';
 import { Barcode } from '../components/Barcode';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Select, Table, useAction, useLoad } from '../components/ui';
 import { useSession } from '../session';
@@ -20,12 +20,25 @@ interface Equivalence {
 
 /** Database decimal for an input field without trailing zeros ('2.000' → '2', '1.250' → '1.25'). */
 const plain = (v: string | null | undefined) => (v ? String(Number(v)) : '');
-const EMPTY = { code: '', brand: '', description: '', ref2: '', tecdocRef: '', familyId: '', weightKg: '', barcode: '', minQty: '' };
+
+const EMPTY = {
+  code: '',
+  brand: '',
+  description: '',
+  ref2: '',
+  tecdocRef: '',
+  familyId: '',
+  weightKg: '',
+  barcode: '',
+  minQty: '',
+  marginPct: '',
+};
 
 /** Article master screen. */
 export function SkusPage() {
-  const { can, activeWh } = useSession();
+  const { can, activeWh, session } = useSession();
   const manage = can('wms.sku.manage');
+  const admin = session?.user.role === 'ADMIN';
   const [q, setQ] = useState('');
   const [brand, setBrand] = useState('');
   const [familyId, setFamilyId] = useState('');
@@ -71,6 +84,15 @@ export function SkusPage() {
               { h: 'Ref. 2', c: (r) => (r.ref2 ? <span className="font-mono">{r.ref2}</span> : '—') },
               { h: 'Peso (kg)', c: (r) => fmtQty(r.weightKg), num: true },
               { h: 'Stock mín.', c: (r) => fmtQty(minHere(r)), num: true },
+              { h: 'Últ. fornecedor', c: (r) => r.lastSupplier ?? '—' },
+              ...(admin
+                ? [
+                    { h: 'Custo', c: (r: SkuRow) => fmtMoney(r.lastCost, 4), num: true },
+                    { h: 'Margem', c: (r: SkuRow) => (r.marginPct ? `${fmtQty(r.marginPct)} %` : '—'), num: true },
+                    { h: 'PVP s/ IVA', c: (r: SkuRow) => fmtMoney(r.salePrice), num: true },
+                    { h: 'PVP c/ IVA', c: (r: SkuRow) => fmtMoney(r.salePriceWithVat), num: true },
+                  ]
+                : []),
               ...(manage
                 ? [
                     {
@@ -106,6 +128,7 @@ export function SkusPage() {
                     ...(f.tecdocRef ? { tecdocRef: f.tecdocRef } : {}),
                     ...(f.familyId ? { familyId: f.familyId } : {}),
                     ...(f.weightKg ? { weightKg: f.weightKg } : {}),
+                    ...(admin && f.marginPct ? { marginPct: f.marginPct } : {}),
                     barcodes: f.barcode ? [{ barcode: f.barcode, uom: 'UN', qtyPerUom: 1 }] : [],
                     minStock: f.minQty && activeWh ? [{ warehouseId: activeWh.id, minQty: f.minQty }] : [],
                   });
@@ -135,6 +158,16 @@ export function SkusPage() {
                 maxLength={12}
               />
               <Field label="Código de barras (EAN)" value={f.barcode} onChange={(v) => setF({ ...f, barcode: v })} maxLength={64} />
+              {admin && (
+                <Field
+                  label="Margem (%)"
+                  value={f.marginPct}
+                  onChange={(v) => setF({ ...f, marginPct: v })}
+                  inputMode="decimal"
+                  maxLength={8}
+                  hint="Sobre o custo: PVP s/ IVA = custo × (1 + margem). Vazio = sem preço."
+                />
+              )}
               <Field
                 label={`Stock mínimo (${activeWh?.code ?? 'armazém'})`}
                 value={f.minQty}
@@ -203,7 +236,8 @@ function ArticleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { activeWh } = useSession();
+  const { activeWh, session } = useSession();
+  const admin = session?.user.role === 'ADMIN';
   const art = useLoad(() => api<SkuRow & { equivalences: Equivalence[] }>('GET', `/api/wms/skus/${id}`), [id]);
   const [f, setF] = useState<typeof EMPTY>();
   const [eq, setEq] = useState({ brand: '', reference: '' });
@@ -221,6 +255,7 @@ function ArticleEditor({
       familyId: d.familyId ?? '',
       weightKg: plain(d.weightKg),
       minQty: plain(d.minStock.find((m) => m.warehouseId === activeWh?.id)?.minQty),
+      marginPct: plain(d.marginPct),
     });
   const set = (patch: Partial<typeof EMPTY>) => v && setF({ ...v, ...patch });
   const done = () => (art.reload(), onSaved());
@@ -243,6 +278,7 @@ function ArticleEditor({
                     tecdocRef: v.tecdocRef || null,
                     familyId: v.familyId || null,
                     weightKg: v.weightKg || null,
+                    ...(admin ? { marginPct: v.marginPct || null } : {}),
                   });
                   if (activeWh) await api('PUT', `/api/wms/skus/${id}/min-stock`, { warehouseId: activeWh.id, minQty: v.minQty || null });
                   setF(undefined);
@@ -272,6 +308,16 @@ function ArticleEditor({
                 maxLength={14}
                 hint="Vazio = sem mínimo."
               />
+              {admin && (
+                <Field
+                  label="Margem (%)"
+                  value={v.marginPct}
+                  onChange={(x) => set({ marginPct: x })}
+                  inputMode="decimal"
+                  maxLength={8}
+                  hint={d?.lastCost ? `Último custo ${fmtMoney(d.lastCost, 4)} s/ IVA` : 'Ainda sem custo registado.'}
+                />
+              )}
               <div className="col-span-2 flex gap-2">
                 <Button type="submit" disabled={a.busy}>
                   Guardar

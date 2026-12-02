@@ -3,7 +3,7 @@
  * @module web/pages
  */
 import { useState } from 'react';
-import { api, fmtDate, fmtQty, newIdempotencyKey } from '../api';
+import { api, fmtDate, fmtMoney, fmtQty, newIdempotencyKey } from '../api';
 import {
   Button,
   ErrorNotice,
@@ -21,26 +21,47 @@ import {
   useLoad,
 } from '../components/ui';
 import { useSession } from '../session';
-import { holderOptions, holderRef, loadContainers, loadNodes, loadSkus, nodeOptions, type Row, skuLabel, wp } from '../wms-data';
+import {
+  holderOptions,
+  holderRef,
+  loadContainers,
+  loadNodes,
+  loadSkus,
+  loadSuppliers,
+  nodeOptions,
+  type Row,
+  skuLabel,
+  wp,
+} from '../wms-data';
 
 interface InboundDoc {
   id: string;
   number: string;
   kind: string;
   status: string;
+  supplierId: string | null;
+  supplier: string | null;
   lines: Row[];
 }
 
 /** Receiving screen. */
 export function InboundPage() {
-  const { activeWh, can } = useSession();
+  const { activeWh, can, session } = useSession();
+  const admin = session?.user.role === 'ADMIN';
   const wh = activeWh!.id;
   const list = useLoad(() => api<Row[]>('GET', `${wp(wh)}/inbound`), [wh]);
+  const suppliers = useLoad(loadSuppliers, []);
+  const supplierOptions = [
+    { value: '', label: '— sem fornecedor —' },
+    ...(suppliers.data ?? []).map((x) => ({ value: x.id, label: x.name })),
+  ];
+  const [newSupplier, setNewSupplier] = useState('');
+  const [cf, setCf] = useState<{ supplierId?: string; lineId: string; cost: string }>({ lineId: '', cost: '' });
   const nodes = useLoad(() => loadNodes(wh), [wh]);
   const skus = useLoad(() => loadSkus(), []);
   const [openId, setOpenId] = useState<string>();
   const doc = useLoad(() => (openId ? api<InboundDoc>('GET', `${wp(wh)}/inbound/${openId}`) : Promise.resolve(undefined)), [wh, openId]);
-  const [nl, setNl] = useState({ skuId: '', qty: '', externalRef: '' });
+  const [nl, setNl] = useState({ skuId: '', qty: '', externalRef: '', supplierId: '', unitCost: '' });
   const [rx, setRx] = useState({ staging: '', damaged: '', qty: '1', condition: 'GOOD', lot: '', expiresOn: '' });
   const a = useAction();
   const refresh = () => (list.reload(), doc.reload());
@@ -62,7 +83,7 @@ export function InboundPage() {
                 {
                   h: 'Número',
                   c: (r) => (
-                    <Button variant="ghost" small onClick={() => setOpenId(r.id!)}>
+                    <Button variant="ghost" small onClick={() => (setOpenId(r.id!), setCf({ lineId: '', cost: '' }))}>
                       {r.number}
                     </Button>
                   ),
@@ -78,17 +99,14 @@ export function InboundPage() {
               className="mt-3 space-y-2"
               onSubmit={() =>
                 void a.run(async () => {
-                  const r = await api<{ id: string }>(
-                    'POST',
-                    `${wp(wh)}/inbound`,
-                    nl.skuId
-                      ? {
-                          kind: 'EXPECTED',
-                          ...(nl.externalRef ? { externalRef: nl.externalRef } : {}),
-                          lines: [{ skuId: nl.skuId, qtyExpected: nl.qty }],
-                        }
-                      : { kind: 'UNPLANNED', ...(nl.externalRef ? { externalRef: nl.externalRef } : {}) },
-                  );
+                  const r = await api<{ id: string }>('POST', `${wp(wh)}/inbound`, {
+                    kind: nl.skuId ? 'EXPECTED' : 'UNPLANNED',
+                    ...(nl.externalRef ? { externalRef: nl.externalRef } : {}),
+                    ...(nl.supplierId ? { supplierId: nl.supplierId } : {}),
+                    ...(nl.skuId
+                      ? { lines: [{ skuId: nl.skuId, qtyExpected: nl.qty, ...(admin && nl.unitCost ? { unitCost: nl.unitCost } : {}) }] }
+                      : {}),
+                  });
                   if (nl.skuId) await api('POST', `${wp(wh)}/inbound/${r.id}/release`);
                   setOpenId(r.id);
                   list.reload();
@@ -105,6 +123,21 @@ export function InboundPage() {
               {nl.skuId && (
                 <Field label="Quantidade prevista" value={nl.qty} onChange={(v) => setNl({ ...nl, qty: v })} required inputMode="decimal" />
               )}
+              {admin && nl.skuId && (
+                <Field
+                  label="Custo unitário s/ IVA (€)"
+                  value={nl.unitCost}
+                  onChange={(v) => setNl({ ...nl, unitCost: v })}
+                  inputMode="decimal"
+                  maxLength={16}
+                />
+              )}
+              <Select
+                label="Fornecedor"
+                value={nl.supplierId}
+                onChange={(v) => setNl({ ...nl, supplierId: v })}
+                options={supplierOptions}
+              />
               <Field
                 label="Referência externa (guia do fornecedor)"
                 value={nl.externalRef}
@@ -116,22 +149,90 @@ export function InboundPage() {
               </Button>
             </Form>
           )}
+          {can('wms.inbound.manage') && (
+            <Form
+              className="mt-3 grid grid-cols-[1fr_auto] items-end gap-2"
+              onSubmit={() =>
+                void a.run(async () => {
+                  const r = await api<{ id: string }>('POST', '/api/wms/suppliers', { name: newSupplier });
+                  setNewSupplier('');
+                  setNl({ ...nl, supplierId: r.id });
+                  suppliers.reload();
+                }, 'Fornecedor adicionado.')
+              }
+            >
+              <Field label="Novo fornecedor" value={newSupplier} onChange={setNewSupplier} required maxLength={120} />
+              <Button type="submit" variant="secondary" disabled={a.busy}>
+                Adicionar fornecedor
+              </Button>
+            </Form>
+          )}
         </Panel>
-        <Panel title={doc.data ? `Entrada ${doc.data.number} (${doc.data.status})` : 'Selecione uma entrada'} className="lg:col-span-2">
+        <Panel
+          title={
+            doc.data
+              ? `Entrada ${doc.data.number} (${doc.data.status})${doc.data.supplier ? ` · ${doc.data.supplier}` : ''}`
+              : 'Selecione uma entrada'
+          }
+          className="lg:col-span-2"
+        >
           {doc.data && (
             <>
               <Table
                 rows={doc.data.lines}
                 rowKey={(r) => r.id!}
                 cols={[
-                  { h: 'Artigo', c: (r) => r.skuCode },
+                  { h: 'Artigo', c: (r) => `${r.skuCode} · ${r.brand}` },
                   { h: 'Previsto', c: (r) => fmtQty(r.qtyExpected), num: true },
                   { h: 'Recebido', c: (r) => fmtQty(r.qtyReceived), num: true },
                   { h: 'Danificado', c: (r) => fmtQty(r.qtyDamaged), num: true },
                   { h: 'Falta', c: (r) => fmtQty(r.qtyShort), num: true },
                   { h: 'Excesso', c: (r) => fmtQty(r.qtyExcess), num: true },
+                  ...(admin ? [{ h: 'Custo unit. s/ IVA', c: (r: Row) => fmtMoney(r.unitCost, 4), num: true }] : []),
                 ]}
               />
+              {admin && doc.data.status !== 'CANCELLED' && (
+                <Form
+                  className="mt-3 grid items-end gap-2 md:grid-cols-4"
+                  onSubmit={() =>
+                    void a.run(async () => {
+                      await api('PUT', `${wp(wh)}/inbound/${doc.data!.id}/costs`, {
+                        ...(cf.supplierId !== undefined ? { supplierId: cf.supplierId || null } : {}),
+                        lines: cf.lineId ? [{ lineId: cf.lineId, unitCost: cf.cost || null }] : [],
+                      });
+                      setCf({ lineId: '', cost: '' });
+                      refresh();
+                    }, 'Custos guardados.')
+                  }
+                >
+                  <Select
+                    label="Fornecedor"
+                    value={cf.supplierId ?? doc.data.supplierId ?? ''}
+                    onChange={(v) => setCf({ ...cf, supplierId: v })}
+                    options={supplierOptions}
+                  />
+                  <Select
+                    label="Linha"
+                    value={cf.lineId}
+                    onChange={(v) => setCf({ ...cf, lineId: v })}
+                    options={[
+                      { value: '', label: '— nenhuma —' },
+                      ...doc.data.lines.map((l) => ({ value: l.id!, label: `${l.lineNo}. ${l.skuCode} · ${l.brand}` })),
+                    ]}
+                  />
+                  <Field
+                    label="Custo unitário s/ IVA (€)"
+                    value={cf.cost}
+                    onChange={(v) => setCf({ ...cf, cost: v })}
+                    inputMode="decimal"
+                    maxLength={16}
+                    hint="Vazio = apagar o custo da linha."
+                  />
+                  <Button type="submit" disabled={a.busy}>
+                    Guardar custos
+                  </Button>
+                </Form>
+              )}
               {['OPEN', 'RECEIVING'].includes(doc.data.status) && can('wms.receive') && (
                 <div className="mt-4 grid gap-3 md:grid-cols-4">
                   <Select

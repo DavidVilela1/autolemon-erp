@@ -1,4 +1,4 @@
-# WMS release evidence — v0.6.17
+# WMS release evidence — v0.6.18
 
 Owning module: release management. Companion of `docs/WMS_RELEASE_GATE.md` (criteria and
 status, generated from `docs/WMS_RELEASE_STATUS.json`). This file records **how** each piece of
@@ -31,6 +31,16 @@ Node 22.x) for the v0.5 code after the CI fixes; those logs are not attached.
 | `pnpm backup:local` + `pnpm restore:smoke` | backup of the current schema restored + verified (1.8 s); no migration in v0.6.8                                                                                            | E-03, S-03 (local key only), O-03 (local only) |
 | `pnpm build`                               | contracts + API + web (390 kB JS / 109 kB gzip)                                                                                                                             | —                                              |
 | Clean room from the ZIP                    | see `docs/PROJECT_STATE.md` §5                                                                                                                                              | E-06                                           |
+
+## 2c. v0.6.18 costs and prices (F-02, F-04, ADR-0035)
+
+`tests/integration/prices.test.ts` (5 tests, real API + PostgreSQL): supplier list (unique,
+isolated, permission); last cost from the latest costed receipt and last supplier from the latest
+receipt; a cost added after receipt; markup price with IVA and rounding to cents before IVA
+(0,3333 € + 33,33 % → 0,44 € → 0,54 €); clearing the margin removes the price; staff responses omit
+cost/margin/price fields and staff attempts to set them return 403; costs refused on a cancelled
+document; another company's supplier refused. Unit tests for cost/margin input. E2E: supplier,
+cost on a new entry, price with IVA shown in Artigos.
 
 ## 2b. v0.6.17 article model (F-02, ADR-0034)
 

@@ -82,9 +82,33 @@ try {
   const oils = await fam('Óleos', engine);
   const filters = await fam('Filtros', engine);
   const skus = [
-    { code: 'BRK-001', description: 'Pastilhas de travão dianteiras (exemplo)', familyId: pads, weightKg: '1.2', barcode: '5600000000017' },
-    { code: 'OIL-5W30-5L', description: 'Óleo motor 5W30 5 L (exemplo)', familyId: oils, weightKg: '4.6', barcode: '5600000000024' },
-    { code: 'FLT-AIR-01', description: 'Filtro de ar (exemplo)', familyId: filters, weightKg: '0.4', barcode: '5600000000031' },
+    {
+      code: 'BRK-001',
+      description: 'Pastilhas de travão dianteiras (exemplo)',
+      familyId: pads,
+      weightKg: '1.2',
+      marginPct: '30',
+      cost: '18.40',
+      barcode: '5600000000017',
+    },
+    {
+      code: 'OIL-5W30-5L',
+      description: 'Óleo motor 5W30 5 L (exemplo)',
+      familyId: oils,
+      weightKg: '4.6',
+      marginPct: '35',
+      cost: '21.90',
+      barcode: '5600000000024',
+    },
+    {
+      code: 'FLT-AIR-01',
+      description: 'Filtro de ar (exemplo)',
+      familyId: filters,
+      weightKg: '0.4',
+      marginPct: '40',
+      cost: '6.75',
+      barcode: '5600000000031',
+    },
   ];
   const skuIds: Record<string, string> = {};
   for (const sk of skus) {
@@ -95,6 +119,7 @@ try {
         description: sk.description,
         familyId: sk.familyId,
         weightKg: sk.weightKg,
+        marginPct: sk.marginPct,
         baseUom: 'UN',
         tracking: 'NONE',
         barcodes: [{ barcode: sk.barcode, uom: 'UN', qtyPerUom: '1' }],
@@ -116,6 +141,19 @@ try {
       { skuId: skuIds['FLT-AIR-01']!, to: { nodeId: byCode('PORTO-A01-R1-P1-C02') }, qty: '15' },
     ],
     note: 'Stock inicial de demonstração (sintético)',
+  });
+  // One received delivery with supplier and unit costs, so last cost, last supplier and prices show.
+  const supplier = (await s.skus.createSupplier(a, { name: 'Fornecedor Exemplo, Lda.' })).id;
+  const delivery = await s.inbound.create(a, portoWh, key(), {
+    kind: 'EXPECTED',
+    externalRef: 'GUIA-EXEMPLO-1',
+    supplierId: supplier,
+    lines: skus.map((sk) => ({ skuId: skuIds[sk.code]!, qtyExpected: '2', unitCost: sk.cost })),
+  });
+  await s.inbound.release(a, portoWh, delivery.id, key());
+  await s.inbound.receive(a, portoWh, delivery.id, key(), {
+    stagingNodeId: byCode('PORTO-REC'),
+    lines: skus.map((sk) => ({ skuId: skuIds[sk.code]!, qty: '2', condition: 'GOOD' as const })),
   });
   const demoOut = await s.outbound.create(a, portoWh, key(), {
     externalRef: 'DEMO-BALCAO-1',
