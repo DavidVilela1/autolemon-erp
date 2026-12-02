@@ -24,7 +24,7 @@ beforeAll(async () => {
   const r = await node(A.admin, wh, 'RACK', 'R', a);
   shelf = await node(A.admin, wh, 'SHELF', 'S', r);
   disp = await node(A.admin, wh, 'DISPATCH', 'EXP');
-  sku = ok(await A.admin.post('/api/wms/skus', { code: 'ATK-1', description: 'Peça' })).id;
+  sku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'ATK-1', description: 'Peça' })).id;
   await A.admin.stepUp();
   ok(await A.admin.post(`/api/wms/w/${wh}/stock/opening`, { lines: [{ skuId: sku, to: { nodeId: shelf }, qty: 16 }] }));
 });
@@ -44,7 +44,7 @@ describe('Injection and stored malicious content', () => {
   ];
   it('stores hostile strings verbatim as data and never executes them', async () => {
     for (const [i, v] of vectors.entries()) {
-      const r = await A.admin.post('/api/wms/skus', { code: `HOST-${i}`, description: v });
+      const r = await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: `HOST-${i}`, description: v });
       expect(r.status, v).toBe(201);
     }
     const list = ok(await A.admin.get('/api/wms/skus?q=HOST'));
@@ -69,11 +69,16 @@ describe('Injection and stored malicious content', () => {
   });
 
   it('rejects control characters, invalid codes and prototype pollution payloads', async () => {
-    expect((await A.admin.post('/api/wms/skus', { code: 'OK-1', description: 'a\u0000b' })).status).toBe(400);
-    expect((await A.admin.post('/api/wms/skus', { code: '=CMD()', description: 'x' })).status).toBe(400);
-    const proto = await A.admin.request('POST', '/api/wms/skus', '{"code":"P-1","description":"x","__proto__":{"admin":true}}', {
-      'content-type': 'application/json',
-    });
+    expect((await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'OK-1', description: 'a\u0000b' })).status).toBe(400);
+    expect((await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: '=CMD()', description: 'x' })).status).toBe(400);
+    const proto = await A.admin.request(
+      'POST',
+      '/api/wms/skus',
+      '{"brand":"TESTE","code":"P-1","description":"x","__proto__":{"admin":true}}',
+      {
+        'content-type': 'application/json',
+      },
+    );
     expect(proto.status).toBe(400);
   });
 });
@@ -81,7 +86,7 @@ describe('Injection and stored malicious content', () => {
 describe('Mass assignment and invalid identifiers', () => {
   it('rejects unknown writable fields (strict schemas)', async () => {
     for (const extra of [{ companyId: A.companyId }, { status: 'BLOCKED' }, { id: '00000000-0000-0000-0000-000000000001' }]) {
-      const r = await A.admin.post('/api/wms/skus', { code: 'MA-1', description: 'x', ...extra });
+      const r = await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'MA-1', description: 'x', ...extra });
       expect(r.status).toBe(400);
     }
     const u = await A.admin.post('/api/admin/users', {
@@ -108,7 +113,7 @@ describe('Mass assignment and invalid identifiers', () => {
 
 describe('CSRF, origin and session attacks', () => {
   it('rejects writes without CSRF token, with wrong origin, cross-site fetch or missing custom header', async () => {
-    const body = { code: 'CSRF-1', description: 'x' };
+    const body = { brand: 'TESTE', code: 'CSRF-1', description: 'x' };
     expect((await A.admin.post('/api/wms/skus', body, { 'x-csrf-token': '' })).status).toBe(403);
     expect((await A.admin.post('/api/wms/skus', body, { 'x-csrf-token': 'forged-token-value' })).status).toBe(403);
     expect((await A.admin.post('/api/wms/skus', body, { origin: 'https://evil.example' })).status).toBe(403);
@@ -123,7 +128,7 @@ describe('CSRF, origin and session attacks', () => {
     c.csrf = r.csrfToken;
     expect((await c.get('/api/auth/session')).status).toBe(401);
     expect((await c.get(`/api/wms/w/${wh}/stock`)).status).toBe(401);
-    expect((await c.post('/api/wms/skus', { code: 'MFA-1', description: 'x' })).status).toBe(401);
+    expect((await c.post('/api/wms/skus', { brand: 'TESTE', code: 'MFA-1', description: 'x' })).status).toBe(401);
     expect((await c.post('/api/auth/step-up', { code: '000000' })).status).toBe(401);
   });
 
@@ -246,26 +251,26 @@ describe('CSRF, origin and session attacks', () => {
 describe('Malicious CSV / file imports', () => {
   it('rejects formula injection, binary content, bad headers, oversized and malformed files (all-or-nothing)', async () => {
     const cases: Array<[string, string]> = [
-      ['formula', 'code,description\nCSV-1,=HYPERLINK("http://evil","x")\n'],
-      ['formula-at', 'code,description\nCSV-2,@SUM(1+1)\n'],
-      ['binary', 'code,description\nCSV-3,a\u0000b\n'],
-      ['header', 'code,description,price\nCSV-4,x,1\n'],
-      ['quotes', 'code,description\n"CSV-5,unterminated\n'],
-      ['cols', `code,description\n${Array.from({ length: 20 }, () => 'x').join(',')}\n`],
-      ['big', `code,description\n${'CSV-6,' + 'a'.repeat(1_100_000)}\n`],
+      ['formula', 'code,brand,description\nCSV-1,T,=HYPERLINK("http://evil","x")\n'],
+      ['formula-at', 'code,brand,description\nCSV-2,T,@SUM(1+1)\n'],
+      ['binary', 'code,brand,description\nCSV-3,T,a\u0000b\n'],
+      ['header', 'code,brand,description,price\nCSV-4,T,x,1\n'],
+      ['quotes', 'code,brand,description\n"CSV-5,T,unterminated\n'],
+      ['cols', `code,brand,description\n${Array.from({ length: 20 }, () => 'x').join(',')}\n`],
+      ['big', `code,brand,description\n${'CSV-6,T,' + 'a'.repeat(1_100_000)}\n`],
     ];
     for (const [label, body] of cases) {
       const r = await A.admin.post('/api/wms/skus/import', body);
       expect([400, 413], label).toContain(r.status);
     }
     // A mixed file with one bad row imports nothing.
-    const mixed = await A.admin.post('/api/wms/skus/import', 'code,description\nCSV-OK-1,Bom\nCSV-BAD,+cmd\n');
+    const mixed = await A.admin.post('/api/wms/skus/import', 'code,brand,description\nCSV-OK-1,T,Bom\nCSV-BAD,T,+cmd\n');
     expect(mixed.status).toBe(400);
     expect(ok(await A.admin.get('/api/wms/skus?q=CSV-OK')).length).toBe(0);
     const good = ok(
       await A.admin.post(
         '/api/wms/skus/import',
-        String.fromCharCode(0xfeff) + 'code;description;barcode\nCSV-OK-1;"Filtro; ""premium""";5609999999990\n',
+        String.fromCharCode(0xfeff) + 'code;brand;description;barcode\nCSV-OK-1;T;"Filtro; ""premium""";5609999999990\n',
       ),
     );
     expect(good.imported).toBe(1);
@@ -273,7 +278,7 @@ describe('Malicious CSV / file imports', () => {
   });
 
   it('exported CSV neutralises formula-leading cells', async () => {
-    ok(await A.admin.post('/api/wms/skus', { code: 'EXP-1', description: '-2+3+cmd|calc' }));
+    ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'EXP-1', description: '-2+3+cmd|calc' }));
     const id = ok(await A.admin.get('/api/wms/skus?q=EXP-1'))[0].id;
     ok(await A.admin.post(`/api/wms/w/${wh}/stock/opening`, { lines: [{ skuId: id, to: { nodeId: shelf }, qty: 1 }] }));
     await A.admin.stepUp();

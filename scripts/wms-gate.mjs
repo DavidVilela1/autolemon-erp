@@ -41,6 +41,9 @@ if (READY.includes(s.state)) {
     errors.push(`state ${s.state} needs an independent security review reference`);
   }
 }
+if (s.ownerDecision && (!s.ownerDecision.by || !s.ownerDecision.date || !s.ownerDecision.text)) {
+  errors.push('ownerDecision needs by, date and text');
+}
 if (s.state === 'NEXT_MODULE_AUTHORIZED' && !s.nextModuleSelection?.module)
   errors.push('NEXT_MODULE_AUTHORIZED needs the user-selected module');
 if (s.state === 'WMS_RELEASE_CANDIDATE') {
@@ -75,8 +78,12 @@ Release-owner approval: **${s.releaseOwnerApproval ? esc(s.releaseOwnerApproval.
 security review: **${s.independentSecurityReview ? esc(s.independentSecurityReview.organisation) : 'none recorded'}**.
 PASS here means "automated evidence reproducible from this repository, self-verified by the
 developer"; it is **not** an independent or human sign-off. A release candidate is not a
-production-ready product. No other ERP module may start before \`WMS_PRODUCTION_READY\` and the
-user's explicit choice of the next module.
+production-ready product. ${
+  s.ownerDecision
+    ? `Owner decision (${esc(s.ownerDecision.by)}, ${esc(s.ownerDecision.date)}): ${esc(s.ownerDecision.text)}`
+    : `No other ERP module may start before \`WMS_PRODUCTION_READY\` and the
+user's explicit choice of the next module.`
+}
 
 State machine: \`WMS_IN_PROGRESS\` → \`WMS_RELEASE_CANDIDATE\` (no FAIL left; only external
 items BLOCKED) → \`WMS_PRODUCTION_READY\` (all PASS + named approvals) →

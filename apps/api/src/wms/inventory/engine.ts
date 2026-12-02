@@ -14,7 +14,7 @@
  * Future modules MUST NOT write stock tables directly (see EXTENDING_AUTOLEMON.md).
  */
 import { sql } from 'drizzle-orm';
-import type { NodeKind, StockStatus } from '@autolemon/contracts';
+import { type NodeKind, normaliseRef, type StockStatus } from '@autolemon/contracts';
 import type { Tx } from '../../db/database.js';
 import { one, row, rows } from '../../db/database.js';
 import { Conflict, InsufficientStock, NotFound, ValidationFailed } from '../../common/errors.js';
@@ -281,14 +281,15 @@ export async function requireSku(
 }
 
 /**
- * Barcode verification: true when the scanned value is the SKU code or one of its barcodes.
+ * Barcode verification: true when the scanned value is the article's reference (or Reference 2,
+ * compared ignoring case, spaces and separators) or one of its barcodes.
  * Used by picking/packing to stop wrong-item errors.
  */
 export async function barcodeMatchesSku(ctx: Pick<OpCtx, 'tx' | 'companyId'>, skuId: string, scanned: string): Promise<boolean> {
   const r = await row<{ ok: boolean }>(
     ctx.tx,
     sql`SELECT EXISTS (
-          SELECT 1 FROM skus WHERE id = ${skuId} AND company_id = ${ctx.companyId} AND code = ${scanned.toUpperCase()}
+          SELECT 1 FROM skus WHERE id = ${skuId} AND company_id = ${ctx.companyId} AND ${normaliseRef(scanned)} IN (code_norm, ref2_norm)
           UNION ALL
           SELECT 1 FROM sku_barcodes WHERE sku_id = ${skuId} AND company_id = ${ctx.companyId} AND barcode = ${scanned}
         ) AS ok`,
@@ -298,14 +299,14 @@ export async function barcodeMatchesSku(ctx: Pick<OpCtx, 'tx' | 'companyId'>, sk
 
 /**
  * Units represented by ONE scan of `scanned` for `skuId`: the barcode's qty_per_uom (e.g. a
- * case barcode = 12 units), 1 for the SKU code itself, or undefined when it does not match.
+ * case barcode = 12 units), 1 for the article's reference itself, or undefined when it does not match.
  */
 export async function barcodeFactor(ctx: Pick<OpCtx, 'tx' | 'companyId'>, skuId: string, scanned: string): Promise<string | undefined> {
   const r = await row<{ f: string }>(
     ctx.tx,
     sql`SELECT qty_per_uom::text AS f FROM sku_barcodes WHERE sku_id = ${skuId} AND company_id = ${ctx.companyId} AND barcode = ${scanned}
         UNION ALL
-        SELECT '1' FROM skus WHERE id = ${skuId} AND company_id = ${ctx.companyId} AND code = ${scanned.toUpperCase()}
+        SELECT '1' FROM skus WHERE id = ${skuId} AND company_id = ${ctx.companyId} AND ${normaliseRef(scanned)} IN (code_norm, ref2_norm)
         LIMIT 1`,
   );
   return r?.f;
@@ -542,14 +543,21 @@ export async function lockMoveSourceAndTarget(
   return { src: locked.get(positionId.toLowerCase())!, holder: holder! };
 }
 
-/** Resolves a barcode/SKU code to a SKU id, or undefined. */
+/**
+ * Resolves a scan to an article id: a barcode, then Reference 2 (unique), then the reference —
+ * only when a single brand has it (the same reference under two brands is ambiguous: undefined).
+ */
 export async function skuIdForBarcode(ctx: Pick<OpCtx, 'tx' | 'companyId'>, scanned: string): Promise<string | undefined> {
-  const r = await row<{ id: string }>(
+  const n = normaliseRef(scanned);
+  const r = await rows<{ id: string; k: number }>(
     ctx.tx,
-    sql`SELECT sku_id AS id FROM sku_barcodes WHERE company_id = ${ctx.companyId} AND barcode = ${scanned}
-        UNION ALL SELECT id FROM skus WHERE company_id = ${ctx.companyId} AND code = ${scanned.toUpperCase()} LIMIT 1`,
+    sql`(SELECT sku_id AS id, 1 AS k FROM sku_barcodes WHERE company_id = ${ctx.companyId} AND barcode = ${scanned} LIMIT 1)
+        UNION ALL (SELECT id, 2 FROM skus WHERE company_id = ${ctx.companyId} AND ref2_norm = ${n})
+        UNION ALL (SELECT id, 3 FROM skus WHERE company_id = ${ctx.companyId} AND code_norm = ${n} LIMIT 2)`,
   );
-  return r?.id;
+  const best = Math.min(...r.map((x) => x.k));
+  const hits = r.filter((x) => x.k === best);
+  return hits.length === 1 ? hits[0]!.id : undefined;
 }
 
 /** Appends a versioned domain event to the transactional outbox. */

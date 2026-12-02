@@ -21,7 +21,7 @@ import {
   useLoad,
 } from '../components/ui';
 import { useSession } from '../session';
-import { holderOptions, holderRef, loadContainers, loadNodes, loadSkus, nodeOptions, type Row, wp } from '../wms-data';
+import { holderOptions, holderRef, loadContainers, loadNodes, loadSkus, nodeOptions, type Row, skuLabel, wp } from '../wms-data';
 
 interface InboundDoc {
   id: string;
@@ -100,7 +100,7 @@ export function InboundPage() {
                 label="Artigo previsto (vazio = não planeada)"
                 value={nl.skuId}
                 onChange={(v) => setNl({ ...nl, skuId: v })}
-                options={(skus.data ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.description}` }))}
+                options={(skus.data ?? []).map((s) => ({ value: s.id, label: skuLabel(s) }))}
               />
               {nl.skuId && (
                 <Field label="Quantidade prevista" value={nl.qty} onChange={(v) => setNl({ ...nl, qty: v })} required inputMode="decimal" />

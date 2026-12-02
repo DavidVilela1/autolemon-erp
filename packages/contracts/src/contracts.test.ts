@@ -3,7 +3,7 @@
  * @module contracts
  */
 import { describe, expect, it } from 'vitest';
-import { Code, CreateSkuInput, HolderRef, Qty, SafeLine, Uuid } from './index.js';
+import { ArticleRef, Barcode, Code, CreateSkuInput, HolderRef, normaliseRef, Qty, SafeLine, Uuid } from './index.js';
 
 describe('contracts', () => {
   it('normalises and bounds quantities', () => {
@@ -14,6 +14,14 @@ describe('contracts', () => {
   it('codes are upper-cased and formula-safe', () => {
     expect(Code.parse(' brk-001 ')).toBe('BRK-001');
     for (const bad of ['=1', '+A', '-A', '@A', 'A B', '', 'x'.repeat(41)]) expect(Code.safeParse(bad).success).toBe(false);
+  });
+  it('article references keep single inner spaces, compare by letters and digits only, stay formula-safe', () => {
+    expect(ArticleRef.parse(' 0  986 494 123 ')).toBe('0 986 494 123');
+    expect(normaliseRef('0 986-494.123')).toBe('0986494123');
+    for (const bad of ['=1', '-A', ' ', 'A\u0000B', 'x'.repeat(41)]) expect(ArticleRef.safeParse(bad).success).toBe(false);
+    expect(ArticleRef.parse('a\tb')).toBe('A B'); // pasted whitespace becomes one space
+    expect(Barcode.parse(' SC 77 1 ')).toBe('SC 77 1');
+    expect(Barcode.safeParse('A\tB').success).toBe(false);
   });
   it('rejects control characters but keeps markup as literal text', () => {
     expect(SafeLine(50).safeParse('a\nb').success).toBe(false);
@@ -27,6 +35,6 @@ describe('contracts', () => {
     ).toBe(false);
   });
   it('strict DTOs reject unknown fields (mass assignment)', () => {
-    expect(CreateSkuInput.safeParse({ code: 'A', description: 'x', companyId: 'evil' }).success).toBe(false);
+    expect(CreateSkuInput.safeParse({ code: 'A', brand: 'B', description: 'x', companyId: 'evil' }).success).toBe(false);
   });
 });

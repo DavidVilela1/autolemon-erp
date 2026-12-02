@@ -26,6 +26,7 @@ beforeAll(async () => {
   N.l2 = await node(A.admin, w1, 'LOCATION', 'RP-L2', z);
   sku = ok(
     await A.admin.post('/api/wms/skus', {
+      brand: 'TESTE',
       code: 'RPT-50_PCT',
       description: 'Pastilhas de travão',
       barcodes: [{ barcode: '5601234567890', uom: 'UN', qtyPerUom: 1 }],
@@ -113,7 +114,7 @@ describe('Activity (ledger) CSV export', () => {
 
 describe('Activity (ledger) page filters (ADR-0031: page selected before joins)', () => {
   it('returns newest first and applies SKU, type, period and limit to the ledger rows', async () => {
-    const other = ok(await A.admin.post('/api/wms/skus', { code: 'RPT-OTHER', description: 'Outra peça' })).id;
+    const other = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'RPT-OTHER', description: 'Outra peça' })).id;
     ok(await A.admin.post(`/api/wms/w/${w1}/stock/opening`, { lines: [{ skuId: other, to: { nodeId: N.l1 }, qty: 3 }] }));
     type Row = { id: string; at: string; type: string; skuCode: string };
     const all = ok(await A.admin.get(`/api/wms/w/${w1}/reports/ledger`)) as Row[];

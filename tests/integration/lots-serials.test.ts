@@ -39,9 +39,9 @@ beforeAll(async () => {
     N[`${k}2`] = await node(A.admin, wh, 'LOCATION', `${k.toUpperCase()}-L2`, z);
     N[`${k}stage`] = await node(A.admin, wh, 'STAGING', `${k.toUpperCase()}-REC`);
   }
-  lotSku = ok(await A.admin.post('/api/wms/skus', { code: 'OIL-LOT', description: 'Óleo com lote', tracking: 'LOT' })).id;
+  lotSku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'OIL-LOT', description: 'Óleo com lote', tracking: 'LOT' })).id;
   serialSku = ok(
-    await A.admin.post('/api/wms/skus', { code: 'ECU-SN', description: 'Centralina com n.º de série', tracking: 'SERIAL' }),
+    await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'ECU-SN', description: 'Centralina com n.º de série', tracking: 'SERIAL' }),
   ).id;
 });
 afterAll(async () => {
@@ -52,7 +52,7 @@ describe('Lots with expiry and FEFO allocation', () => {
   it('requires a lot for tracked SKUs and a lot for any expiry date', async () => {
     const noLot = await A.admin.post(wms(w1, '/stock/opening'), { lines: [{ skuId: lotSku, to: { nodeId: N.a1 }, qty: 1 }] });
     expect(noLot.status).toBe(400);
-    const plain = ok(await A.admin.post('/api/wms/skus', { code: 'PLAIN-1', description: 'Sem lote' })).id;
+    const plain = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'PLAIN-1', description: 'Sem lote' })).id;
     const expNoLot = await A.admin.post(wms(w1, '/stock/opening'), {
       lines: [{ skuId: plain, to: { nodeId: N.a1 }, qty: 1, expiresOn: day(5) }],
     });

@@ -36,7 +36,8 @@ beforeAll(async () => {
   const z = await node(A.admin, wh, 'ZONE', 'L-Z');
   binA = await node(A.admin, wh, 'LOCATION', 'L-A', z);
   binB = await node(A.admin, wh, 'LOCATION', 'L-B', z);
-  for (let i = 0; i < 4; i++) skus.push(ok(await A.admin.post('/api/wms/skus', { code: `LCK-${i}`, description: `Peça ${i}` })).id);
+  for (let i = 0; i < 4; i++)
+    skus.push(ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: `LCK-${i}`, description: `Peça ${i}` })).id);
   ok(
     await A.admin.post(`/api/wms/w/${wh}/stock/opening`, {
       lines: skus.flatMap((skuId) => [
@@ -103,7 +104,7 @@ describe('Relocations with a reverse path never deadlock (v0.6.13)', () => {
   let bin1: string;
   let bin2: string;
   let pack: string;
-  const sku = async (code: string) => ok(await A.admin.post('/api/wms/skus', { code, description: code })).id as string;
+  const sku = async (code: string) => ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code, description: code })).id as string;
   const positionAt = async (skuId: string, nodeId: string, status = 'AVAILABLE') =>
     (
       await t.owner.query<{ id: string }>(

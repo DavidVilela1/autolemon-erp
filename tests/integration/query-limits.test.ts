@@ -19,7 +19,7 @@ beforeAll(async () => {
   wh = A.wh.W1!;
   const z = await node(A.admin, wh, 'ZONE', 'Q-Z');
   const bin = await node(A.admin, wh, 'LOCATION', 'Q-L1', z);
-  sku = ok(await A.admin.post('/api/wms/skus', { code: 'QLM-1', description: 'Peça' })).id;
+  sku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'QLM-1', description: 'Peça' })).id;
   ok(await A.admin.post(`/api/wms/w/${wh}/stock/opening`, { lines: [{ skuId: sku, to: { nodeId: bin }, qty: 5 }] }));
 });
 afterAll(async () => {

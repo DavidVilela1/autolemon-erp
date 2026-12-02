@@ -35,7 +35,7 @@ beforeAll(async () => {
   const z = await node(A.admin, wh, 'ZONE', 'LT-Z');
   binA = await node(A.admin, wh, 'LOCATION', 'LT-A', z);
   binB = await node(A.admin, wh, 'LOCATION', 'LT-B', z);
-  sku = ok(await A.admin.post('/api/wms/skus', { code: 'LT-1', description: 'Peça' })).id;
+  sku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'LT-1', description: 'Peça' })).id;
   ok(await A.admin.post(`/api/wms/w/${wh}/stock/opening`, { lines: [{ skuId: sku, to: { nodeId: binA }, qty: 10 }] }));
   const pA = await positionOf(binA);
   ok(await A.admin.post(`/api/wms/w/${wh}/stock/move`, { positionId: pA, qty: 4, to: { nodeId: binB } }));

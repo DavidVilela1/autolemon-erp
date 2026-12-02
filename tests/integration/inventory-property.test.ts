@@ -55,7 +55,17 @@ beforeAll(async () => {
   const l1 = (await s.topology.createNode(actor, wh, key(), { kind: 'LOCATION', code: 'L1', name: 'L1', parentId: z })).id;
   disp = (await s.topology.createNode(actor, wh, key(), { kind: 'DISPATCH', code: 'D', name: 'D' })).id;
   holders = [sh, b1, l1];
-  sku = (await s.skus.create(actor, { code: 'PROP-1', description: 'p', baseUom: 'UN', tracking: 'NONE', barcodes: [] })).id;
+  sku = (
+    await s.skus.create(actor, {
+      code: 'PROP-1',
+      brand: 'TESTE',
+      description: 'p',
+      baseUom: 'UN',
+      tracking: 'NONE',
+      barcodes: [],
+      minStock: [],
+    })
+  ).id;
 });
 afterAll(async () => {
   await t?.close();

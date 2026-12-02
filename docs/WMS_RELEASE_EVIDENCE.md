@@ -1,4 +1,4 @@
-# WMS release evidence — v0.6.16
+# WMS release evidence — v0.6.17
 
 Owning module: release management. Companion of `docs/WMS_RELEASE_GATE.md` (criteria and
 status, generated from `docs/WMS_RELEASE_STATUS.json`). This file records **how** each piece of
@@ -31,6 +31,19 @@ Node 22.x) for the v0.5 code after the CI fixes; those logs are not attached.
 | `pnpm backup:local` + `pnpm restore:smoke` | backup of the current schema restored + verified (1.8 s); no migration in v0.6.8                                                                                            | E-03, S-03 (local key only), O-03 (local only) |
 | `pnpm build`                               | contracts + API + web (390 kB JS / 109 kB gzip)                                                                                                                             | —                                              |
 | Clean room from the ZIP                    | see `docs/PROJECT_STATE.md` §5                                                                                                                                              | E-06                                           |
+
+## 2b. v0.6.17 article model (F-02, ADR-0034)
+
+`tests/integration/articles.test.ts` (9 tests, real API + PostgreSQL): Brand + Reference
+uniqueness ignoring case/spaces/separators (and per tenant), Reference 2 uniqueness, edit
+collisions, normalised search over reference / Reference 2 / TecDoc / equivalent references /
+description, brand and family filters (sub-families included), two-level families (depth, names,
+rename, removal only when unused, isolation, permission), minimum stock per warehouse (staff only
+for their own warehouse, other tenant refused), transitive equivalences (merge, idempotent, self
+refused, removal, isolation), scanning a reference with or without spaces and refusal of an
+ambiguous one. `pnpm restore:smoke` upgraded a schema-0012 backup with data through 0013 and
+verified it. E2E: family creation, article edit, equivalence not in stock. Not re-measured: the
+representative load profile with the new search (smoke profile PASSED, 175 req/s).
 
 ## 2a. Load and performance (E-04, v0.6.8–v0.6.9, ADR-0030/0031)
 

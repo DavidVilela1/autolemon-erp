@@ -44,7 +44,7 @@ beforeAll(async () => {
     N[`${k}2`] = await node(A.admin, wh, 'LOCATION', `${k.toUpperCase()}-T2`, z);
     N[`${k}stage`] = await node(A.admin, wh, 'STAGING', `${k.toUpperCase()}-TREC`);
   }
-  sku = ok(await A.admin.post('/api/wms/skus', { code: 'FLT-TR', description: 'Filtro transferível', tracking: 'LOT' })).id;
+  sku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'FLT-TR', description: 'Filtro transferível', tracking: 'LOT' })).id;
   ok(
     await A.admin.post(wms(w1, '/stock/opening'), {
       lines: [

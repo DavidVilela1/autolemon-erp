@@ -38,6 +38,11 @@ const BODIES: Record<string, z.ZodType> = {
   'AdminController.passwordReset': C.IdentityVerificationInput,
   'AdminController.acknowledgeAlert': C.AcknowledgeAlertInput,
   'WmsCompanyController.createSku': C.CreateSkuInput,
+  'WmsCompanyController.updateSku': C.UpdateSkuInput,
+  'WmsCompanyController.minStock': C.MinStockInput,
+  'WmsCompanyController.addEquivalence': C.AddEquivalenceInput,
+  'WmsCompanyController.createFamily': C.CreateFamilyInput,
+  'WmsCompanyController.renameFamily': C.RenameFamilyInput,
   'WmsCompanyController.createTransfer': C.CreateTransferInput,
   'WmsCompanyController.dispatchTransfer': C.DispatchTransferInput,
   'WmsCompanyController.receiveTransfer': C.ReceiveTransferInput,
@@ -139,7 +144,7 @@ export function buildOpenApi(): Record<string, unknown> {
     openapi: '3.1.0',
     info: {
       title: 'AutoLemon ERP API (platform + autonomous WMS)',
-      version: '0.6.16',
+      version: '0.6.17',
       description:
         'Cookie-session API. All writes require X-Requested-With: autolemon and X-CSRF-Token; WMS commands require Idempotency-Key. Generated from code — see docs/API.md.',
     },

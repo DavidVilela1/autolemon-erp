@@ -48,6 +48,20 @@ export const Code = z
   .refine((s) => /^[A-Z0-9][A-Z0-9._/-]{0,39}$/.test(s), 'Código inválido (A-Z, 0-9, . _ / -)');
 
 /**
+ * Article reference (brand reference, in-house reference, TecDoc reference): like `Code` but
+ * single inner spaces are kept, as brands print them ("0 986 494 123"). Comparisons and
+ * uniqueness ignore case, spaces and separators (database `*_norm` columns, migration 0013).
+ */
+export const ArticleRef = z
+  .string()
+  .max(60)
+  .transform((s) => s.trim().toUpperCase().replace(/\s+/g, ' '))
+  .refine((s) => /^[A-Z0-9][A-Z0-9 ._/-]{0,39}$/.test(s), 'Referência inválida (A-Z, 0-9, espaço . _ / -; máx. 40)');
+
+/** Reference as compared by the database: upper case, letters and digits only. */
+export const normaliseRef = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/**
  * Barcode scan payload. Scanners in keyboard-wedge mode may append CR/LF which the UI strips;
  * here we accept printable ASCII only (GS1 FNC1 is not supported in v0.5).
  */
@@ -56,7 +70,8 @@ export const Barcode = z
   .min(1)
   .max(64)
   .transform((s) => s.trim())
-  .refine((s) => /^[\x21-\x7e]+$/.test(s), 'Código de barras inválido');
+  // Inner spaces allowed: article references are printed and scanned as brands write them ("0 986 494 123").
+  .refine((s) => /^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(s), 'Código de barras inválido');
 
 /** Maximum quantity per line: one billion base units. Protects numeric(18,3) and UI. */
 export const QTY_MAX = 1_000_000_000;

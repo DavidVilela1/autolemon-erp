@@ -2,6 +2,49 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.17-WMS] — 2026-12-02
+
+Owner request, release R1 of the WMS article and stock-screen changes. Gate state stays
+**`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1). One migration (0013).
+
+### Decision recorded
+
+- **Owner decision (2026-12-02):** WMS code-complete; development of other modules may proceed;
+  environment verification and independent review deferred until the full system is usable; no
+  production release until the gate passes. Shown in the gate (`ownerDecision` in
+  `WMS_RELEASE_STATUS.json`).
+
+### Changed
+
+- **Article identity is Brand + Reference** (ADR-0034): unique per company ignoring case, spaces
+  and separators (`0 986 494 123` = `0986494123` for the same brand; another brand may use the
+  same reference). Brand is mandatory; references may contain single inner spaces.
+  `manufacturer_ref` is removed. Selects and labels show `Reference · Brand · Description`.
+- **Scanning** a reference compares letters and digits only; scan payloads may contain inner
+  spaces. An unplanned scan of a reference that two brands share is refused (not guessed).
+- CSV import columns: `code, brand, description` (required), `base_uom, ref2, tecdoc_ref,
+weight_kg, barcode`.
+
+### Added
+
+- Article fields: **Reference 2** (in-house, unique), **TecDoc reference** (text only, no
+  catalogue integration), **weight** (kg), **family / sub-family**.
+- **Families** (two levels, created by users with `wms.sku.manage`): create, rename, remove when
+  unused. Filtering by a family includes its sub-families.
+- **Minimum stock per article per warehouse** (optional; staff only for their own warehouse).
+- **Equivalences** between an article and any brand reference, in stock or not; transitive
+  (linking merges groups); removable.
+- **Search** over reference, Reference 2, TecDoc and equivalent references (normalised), exact
+  barcode and description, with brand and family filters; exact and prefix matches first.
+- API: `GET /api/wms/skus/:id`, `PUT /api/wms/skus/:id`, `PUT /api/wms/skus/:id/min-stock`,
+  `POST /api/wms/skus/:id/equivalences`, `POST /api/wms/skus/:id/equivalences/:eq/remove`,
+  `GET /api/wms/brands`, `GET|POST /api/wms/families`, `PUT /api/wms/families/:id`,
+  `POST /api/wms/families/:id/remove`.
+- UI (Artigos): filters, edit panel (data, minimum stock for the active warehouse,
+  equivalences), families panel. Seed: example families, weights, minimums and one equivalence.
+- Tests: `tests/integration/articles.test.ts` (9 tests); e2e covers family creation, article edit
+  and an equivalence.
+
 ## [0.6.16-WMS] — 2026-12-02
 
 Fix for the owner's CI run of v0.6.15: the `container` job's Trivy image scan failed. Gate state

@@ -22,7 +22,7 @@ import {
   useLoad,
 } from '../components/ui';
 import { useSession } from '../session';
-import { holderOptions, holderRef, loadNodes, loadSkus, nodeOptions, type Row, wp } from '../wms-data';
+import { holderOptions, holderRef, loadNodes, loadSkus, nodeOptions, type Row, skuLabel, wp } from '../wms-data';
 
 interface OutDoc {
   id: string;
@@ -102,7 +102,7 @@ export function OutboundPage() {
                 label="Artigo"
                 value={nf.skuId}
                 onChange={(v) => setNf({ ...nf, skuId: v })}
-                options={(skus.data ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.description}` }))}
+                options={(skus.data ?? []).map((s) => ({ value: s.id, label: skuLabel(s) }))}
                 required
               />
               <Field label="Quantidade" value={nf.qty} onChange={(v) => setNf({ ...nf, qty: v })} required inputMode="decimal" />

@@ -79,6 +79,7 @@ describe('Acceptance: autonomous WMS end-to-end (real Postgres)', () => {
   it('2. adds SKU BRK-001 and receives 28 of 30 expected units, recording a shortage of 2', async () => {
     sku = ok(
       await A.admin.post('/api/wms/skus', {
+        brand: 'TESTE',
         code: 'BRK-001',
         description: 'Pastilhas de travão',
         barcodes: [{ barcode: '5601234567890', uom: 'UN', qtyPerUom: 1 }],

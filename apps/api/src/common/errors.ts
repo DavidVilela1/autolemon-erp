@@ -107,9 +107,15 @@ export function translatePgError(err: unknown): DomainError | undefined {
   const e = err as PgError;
   switch (e?.code) {
     case '23505':
+      if (e.constraint === 'skus_brand_reference_key')
+        return new Conflict('Já existe um artigo desta marca com esta referência', 'DUPLICATE');
+      if (e.constraint === 'skus_ref2') return new Conflict('Esta Referência 2 já está noutro artigo', 'DUPLICATE');
+      if (e.constraint?.startsWith('sku_families_')) return new Conflict('Já existe uma família com este nome', 'DUPLICATE');
       return new Conflict('Já existe um registo com este código ou número', 'DUPLICATE');
     case '23514':
       // Named database rules with their own user-facing meaning (migration 0007).
+      if (e.constraint === 'family_depth')
+        return new Conflict('As famílias têm no máximo dois níveis (família e subfamília)', 'FAMILY_DEPTH');
       if (e.constraint === 'serial_unique') return new Conflict('Este número de série já existe em stock', 'SERIAL_DUPLICATE');
       if (e.constraint === 'serial_single_unit') {
         return new Conflict('Artigos com número de série têm 1 unidade por número de série', 'SERIAL_QTY');

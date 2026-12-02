@@ -40,7 +40,7 @@ beforeAll(async () => {
     N[`${k}shelf`] = await node(A.admin, wh, 'SHELF', `${k}S`, r);
     N[`${k}stage`] = await node(A.admin, wh, 'STAGING', `${k}REC`);
   }
-  skuA = ok(await A.admin.post('/api/wms/skus', { code: 'ISO-1', description: 'Peça isolamento' })).id;
+  skuA = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'ISO-1', description: 'Peça isolamento' })).id;
   await A.admin.stepUp();
   ok(await A.admin.post(`/api/wms/w/${A.wh.PORTO}/stock/opening`, { lines: [{ skuId: skuA, to: { nodeId: N.Pshelf }, qty: 10 }] }));
   outA = ok(

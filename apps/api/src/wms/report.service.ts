@@ -8,7 +8,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import type { ExpiryReportQuery, LedgerExportQuery, LedgerQuery, SearchQuery } from '@autolemon/contracts';
+import { type ExpiryReportQuery, type LedgerExportQuery, type LedgerQuery, normaliseRef, type SearchQuery } from '@autolemon/contracts';
 import { toCsv } from '../common/csv.js';
 import type { Database } from '../db/database.js';
 import { rows } from '../db/database.js';
@@ -208,6 +208,7 @@ export class ReportService {
   async search(actor: Actor, warehouseId: string, q: z.infer<typeof SearchQuery>) {
     // Escape LIKE metacharacters so user text is matched literally (the value is still a bound parameter).
     const like = `%${q.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    const refLike = normaliseRef(q.q) ? `%${normaliseRef(q.q)}%` : null;
     return this.runner.read(actor, warehouseId, 'wms.view', async (ctx) => {
       const hits = await rows<{ kind: string; id: string; label: string; detail: string | null; status: string | null }>(
         ctx.tx,
@@ -227,10 +228,11 @@ export class ReportService {
             (SELECT 'count', id::text, number, kind, status FROM count_sessions
               WHERE warehouse_id = ${warehouseId} AND number ILIKE ${like} ORDER BY created_at DESC LIMIT 10)
             UNION ALL
-            (SELECT 'sku', s.id::text, s.code, s.description, NULL FROM skus s
+            (SELECT 'sku', s.id::text, s.code, s.brand || ' · ' || s.description, NULL FROM skus s
               WHERE s.company_id = ${ctx.companyId} AND (s.code ILIKE ${like} OR s.description ILIKE ${like}
+                OR (${refLike}::text IS NOT NULL AND (s.code_norm LIKE ${refLike} OR s.ref2_norm LIKE ${refLike} OR s.tecdoc_norm LIKE ${refLike}))
                 OR EXISTS (SELECT 1 FROM sku_barcodes b WHERE b.sku_id = s.id AND b.barcode ILIKE ${like}))
-              ORDER BY s.code LIMIT 10)
+              ORDER BY s.code, s.brand LIMIT 10)
             UNION ALL
             (SELECT 'location', id::text, path, kind, CASE WHEN active THEN 'ACTIVE' ELSE 'INACTIVE' END FROM storage_nodes
               WHERE warehouse_id = ${warehouseId} AND (code ILIKE ${like} OR path ILIKE ${like} OR name ILIKE ${like}) ORDER BY path LIMIT 10)

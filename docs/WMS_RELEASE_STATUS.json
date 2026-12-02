@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.16",
-  "updatedAt": "2026-11-16",
+  "version": "0.6.17",
+  "updatedAt": "2026-12-02",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
     "WMS_IN_PROGRESS",
@@ -16,6 +16,11 @@
   "releaseOwnerApproval": null,
   "independentSecurityReview": null,
   "nextModuleSelection": null,
+  "ownerDecision": {
+    "by": "product owner",
+    "date": "2026-12-02",
+    "text": "WMS code-complete; development of other modules may proceed; environment verification and independent review deferred until the full system is usable; no production release until the gate passes."
+  },
   "criteria": [
     {
       "id": "F-01",
@@ -39,9 +44,10 @@
       "evidence": [
         "tests/integration/wms-completion.test.ts (R-02)",
         "tests/integration/acceptance.test.ts #2–#3",
-        "tests/integration/lots-serials.test.ts (lots, expiry, serials)"
+        "tests/integration/lots-serials.test.ts (lots, expiry, serials)",
+        "tests/integration/articles.test.ts (Brand + Reference identity, families, minimum stock, equivalences)"
       ],
-      "verifiedAt": "2026-11-10",
+      "verifiedAt": "2026-12-02",
       "reviewer": "Claude (AI developer, self-verification) — independent human reviewer: not assigned",
       "status": "PASS",
       "openAction": "—"

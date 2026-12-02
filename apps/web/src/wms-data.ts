@@ -35,12 +35,35 @@ export interface ContainerRow {
 export interface SkuRow {
   id: string;
   code: string;
+  brand: string;
   description: string;
-  brand: string | null;
+  ref2: string | null;
+  tecdocRef: string | null;
+  familyId: string | null;
+  familyName: string | null;
+  parentFamilyName: string | null;
+  weightKg: string | null;
   baseUom: string;
   status: string;
   barcodes: Array<{ barcode: string; uom: string; qtyPerUom: string }>;
+  minStock: Array<{ warehouseId: string; minQty: string }>;
 }
+
+/** Article family or sub-family (parentId set). */
+export interface FamilyRow {
+  id: string;
+  parentId: string | null;
+  name: string;
+  articles: number;
+}
+
+/** Article label for selects: the reference alone is not unique across brands. */
+export const skuLabel = (s: Pick<SkuRow, 'code' | 'brand' | 'description'>) => `${s.code} · ${s.brand} · ${s.description}`;
+/** "Family › Sub-family" label. */
+export const familyLabel = (f: FamilyRow, all: FamilyRow[]) =>
+  f.parentId ? `${all.find((p) => p.id === f.parentId)?.name ?? '?'} › ${f.name}` : f.name;
+/** Loads the family tree (parents first, each followed by its sub-families). */
+export const loadFamilies = () => api<FamilyRow[]>('GET', '/api/wms/families');
 
 /** Warehouse-scoped base path. */
 export const wp = (wh: string) => `/api/wms/w/${wh}`;
@@ -50,7 +73,10 @@ export const loadNodes = (wh: string) => api<NodeRow[]>('GET', `${wp(wh)}/nodes`
 /** Loads containers of a warehouse. */
 export const loadContainers = (wh: string) => api<ContainerRow[]>('GET', `${wp(wh)}/containers`);
 /** Loads SKUs (optional search). */
-export const loadSkus = (q = '') => api<SkuRow[]>('GET', `/api/wms/skus${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+export const loadSkus = (q = '', filters: { brand?: string; familyId?: string } = {}) => {
+  const p = new URLSearchParams(Object.entries({ q, ...filters }).filter(([, v]) => v) as Array<[string, string]>);
+  return api<SkuRow[]>('GET', `/api/wms/skus${p.size ? `?${p}` : ''}`);
+};
 /** Loads positions (optionally for one SKU). */
 export const loadPositions = (wh: string, skuId?: string) => api<Row[]>('GET', `${wp(wh)}/stock${skuId ? `?skuId=${skuId}` : ''}`);
 

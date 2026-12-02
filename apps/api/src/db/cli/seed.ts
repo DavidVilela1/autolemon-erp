@@ -74,24 +74,35 @@ try {
     void disp;
     await s.topology.createContainer(a, whId, key(), { code: `${code}-CX-0001`, kind: 'BOX', nodeId: shelf1 });
   }
+  // Synthetic families and articles (all example data).
+  const fam = async (name: string, parentId?: string) => (await s.skus.createFamily(a, { name, ...(parentId ? { parentId } : {}) })).id;
+  const brakes = await fam('Travagem');
+  const pads = await fam('Pastilhas', brakes);
+  const engine = await fam('Motor');
+  const oils = await fam('Óleos', engine);
+  const filters = await fam('Filtros', engine);
   const skus = [
-    { code: 'BRK-001', description: 'Pastilhas de travão dianteiras (exemplo)', brand: 'MarcaExemplo', barcode: '5600000000017' },
-    { code: 'OIL-5W30-5L', description: 'Óleo motor 5W30 5 L (exemplo)', brand: 'MarcaExemplo', barcode: '5600000000024' },
-    { code: 'FLT-AIR-01', description: 'Filtro de ar (exemplo)', brand: 'MarcaExemplo', barcode: '5600000000031' },
+    { code: 'BRK-001', description: 'Pastilhas de travão dianteiras (exemplo)', familyId: pads, weightKg: '1.2', barcode: '5600000000017' },
+    { code: 'OIL-5W30-5L', description: 'Óleo motor 5W30 5 L (exemplo)', familyId: oils, weightKg: '4.6', barcode: '5600000000024' },
+    { code: 'FLT-AIR-01', description: 'Filtro de ar (exemplo)', familyId: filters, weightKg: '0.4', barcode: '5600000000031' },
   ];
   const skuIds: Record<string, string> = {};
   for (const sk of skus) {
     skuIds[sk.code] = (
       await s.skus.create(a, {
         code: sk.code,
+        brand: 'MarcaExemplo',
         description: sk.description,
+        familyId: sk.familyId,
+        weightKg: sk.weightKg,
         baseUom: 'UN',
-        brand: sk.brand,
         tracking: 'NONE',
         barcodes: [{ barcode: sk.barcode, uom: 'UN', qtyPerUom: '1' }],
+        minStock: [{ warehouseId: t.warehouses.PORTO!, minQty: '5' }],
       })
     ).id;
   }
+  await s.skus.addEquivalence(a, skuIds['BRK-001']!, { brand: 'OutraMarca', reference: 'P 12 345' });
   // Synthetic opening stock in Porto (several positions of the same SKU) and one allocated
   // outbound request with an encrypted (synthetic) recipient contact.
   const portoWh = t.warehouses.PORTO!;

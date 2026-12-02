@@ -84,7 +84,8 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
 
   // --- SKU with hostile description rendered as text
   await go(page, 'Artigos', 'Artigos');
-  await page.getByRole('textbox', { name: 'Código', exact: true }).fill('BRK-E2E');
+  await page.getByRole('textbox', { name: 'Referência', exact: true }).fill('BRK-E2E');
+  await page.getByRole('textbox', { name: 'Marca', exact: true }).fill('MarcaE2E');
   await page.getByLabel('Código de barras (EAN)').fill('5600000009999');
   await page.getByRole('textbox', { name: 'Descrição', exact: true }).fill('<img src=x onerror="window.__xss=1">Pastilhas');
   await page.getByRole('button', { name: 'Criar', exact: true }).click();
@@ -92,11 +93,30 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await expect(page.getByRole('cell', { name: '<img src=x onerror="window.__xss=1">Pastilhas' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
 
+  // --- family, article edit (family, minimum stock) and an equivalence not in stock
+  await page.getByLabel('Nova família').fill('Travagem E2E');
+  await page.getByRole('button', { name: 'Criar família' }).click();
+  await expect(page.getByText('Família criada.')).toBeVisible();
+  await page
+    .getByRole('row', { name: /BRK-E2E/ })
+    .getByRole('button', { name: 'Editar' })
+    .click();
+  const editor = page.getByRole('region', { name: 'Editar artigo' });
+  await editor.getByLabel('Família').selectOption({ label: 'Travagem E2E' });
+  await editor.getByLabel(/Stock mínimo/).fill('3');
+  await editor.getByRole('button', { name: 'Guardar' }).click();
+  await expect(editor.getByText('Artigo guardado.')).toBeVisible();
+  await editor.getByLabel('Marca equivalente').fill('Original');
+  await editor.getByLabel('Referência equivalente').fill('OE 123');
+  await editor.getByRole('button', { name: 'Adicionar' }).click();
+  await expect(editor.getByRole('cell', { name: 'Não existe em stock' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /BRK-E2E/ })).toContainText('Travagem E2E');
+
   // --- receiving with scanner input
   await go(page, 'Receção', 'Receção');
   await page
     .getByLabel('Artigo previsto (vazio = não planeada)')
-    .selectOption({ label: 'BRK-E2E · <img src=x onerror="window.__xss=1">Pastilhas' });
+    .selectOption({ label: 'BRK-E2E · MarcaE2E · <img src=x onerror="window.__xss=1">Pastilhas' });
   await page.getByRole('textbox', { name: 'Quantidade prevista' }).fill('5');
   await page.getByRole('button', { name: 'Criar' }).click();
   await expect(page.getByText('Entrada criada.')).toBeVisible();

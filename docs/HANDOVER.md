@@ -66,9 +66,16 @@ TSDoc presence (last run: see `docs/PROJECT_STATE.md` §4); comment quality need
 
 ## 4. Where to start next
 
-`docs/WMS_RELEASE_GATE.md` — every criterion that is not PASS — in the order of
-`docs/NEXT_TASKS.md` "Next three WMS tasks", then the
-infrastructure block (T-03, T-05…T-07, T-13), which needs the product owner's authorisation.
+**Owner decision (2026-12-02):** WMS code-complete; development of other modules may proceed;
+environment verification and independent review deferred until the full system is usable; no
+production release until the gate passes. (Reusable Continuation Prompt v0.6 still says no other
+module may start — the owner was advised to update it.)
+
+Current work: the owner's WMS article/stock-screen changes, in releases — R1 article model
+(v0.6.17, done, ADR-0034), R2 prices and receiving, R3 merged stock screen and product window,
+R4 styling to the owner's SVG template. Details in `docs/PROJECT_STATE.md` §7. After that, the
+gate items in `docs/WMS_RELEASE_GATE.md` and the infrastructure block (T-03, T-05…T-07, T-13),
+which needs the product owner's authorisation, when the full system is usable.
 
 ## 5. Release procedure
 

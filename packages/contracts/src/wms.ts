@@ -8,7 +8,7 @@
  * the database.
  */
 import { z } from 'zod';
-import { Barcode, Code, Qty, QtyOrZero, SafeLine, SafeText, Uuid } from './common.js';
+import { ArticleRef, Barcode, Code, Qty, QtyOrZero, SafeLine, SafeText, Uuid } from './common.js';
 
 /** Fixed storage-node kinds (warehouse topology). */
 export const NODE_KINDS = ['ZONE', 'AISLE', 'RACK', 'SHELF', 'BIN', 'LOCATION', 'STAGING', 'INSPECTION', 'QUARANTINE', 'DISPATCH'] as const;
@@ -95,17 +95,34 @@ export const MoveContainerInput = z.object({ toNodeId: Uuid, reason: SafeLine(20
 
 // ---------------------------------------------------------------- SKU master
 
-/** Create a company-owned stock item. */
+/** Brand name: required, compared case-insensitively. */
+const Brand = SafeLine(80).refine((s) => s.length > 0, 'Marca obrigatória');
+/** Article weight in kg (up to 999 999.999). */
+const WeightKg = z
+  .union([z.number(), z.string()])
+  .transform((v) => (typeof v === 'number' ? String(v) : v.trim().replace(',', '.')))
+  .refine((s) => /^\d{1,6}(\.\d{1,3})?$/.test(s) && Number(s) > 0, 'Peso inválido (kg, máx. 3 casas decimais)');
+
+/** Minimum stock of an article in one warehouse ("Stock baixo" at or below it). */
+export const MinStockInput = z.object({ warehouseId: Uuid, minQty: Qty.nullable() }).strict();
+
+/**
+ * Create a company-owned article. Identity is Brand + Reference (`code`), unique per company
+ * ignoring case, spaces and separators.
+ */
 export const CreateSkuInput = z
   .object({
-    code: Code,
-    description: SafeLine(200),
+    code: ArticleRef,
+    brand: Brand,
+    description: SafeLine(200).refine((s) => s.length > 0, 'Descrição obrigatória'),
+    ref2: ArticleRef.optional(),
+    tecdocRef: ArticleRef.optional(),
+    familyId: Uuid.optional(),
+    weightKg: WeightKg.optional(),
     baseUom: z
       .string()
       .regex(/^[A-Z]{1,8}$/)
       .default('UN'),
-    brand: SafeLine(80).optional(),
-    manufacturerRef: SafeLine(80).optional(),
     tracking: z.enum(TRACKING_MODES).default('NONE'),
     barcodes: z
       .array(
@@ -119,9 +136,52 @@ export const CreateSkuInput = z
       )
       .max(20)
       .default([]),
+    minStock: z
+      .array(MinStockInput.extend({ minQty: Qty }))
+      .max(50)
+      .default([]),
     attributes: SkuAttributes.optional(),
   })
   .strict();
+
+/** Edit an article's data (absent = unchanged, null = clear). Barcodes and tracking are not editable here. */
+export const UpdateSkuInput = z
+  .object({
+    code: ArticleRef.optional(),
+    brand: Brand.optional(),
+    description: SafeLine(200)
+      .refine((s) => s.length > 0, 'Descrição obrigatória')
+      .optional(),
+    ref2: ArticleRef.nullable().optional(),
+    tecdocRef: ArticleRef.nullable().optional(),
+    familyId: Uuid.nullable().optional(),
+    weightKg: WeightKg.nullable().optional(),
+  })
+  .strict()
+  .refine((o) => Object.keys(o).length > 0, 'Nada para alterar');
+
+/** Article search filters (company-level list). */
+export const SkuQuery = z
+  .object({
+    q: SafeLine(60).optional(),
+    brand: SafeLine(80).optional(),
+    familyId: Uuid.optional(),
+    limit: z.coerce.number().int().min(1).max(500).default(100),
+  })
+  .strict();
+
+/** Family (top level) or sub-family (with parentId). Two levels only. */
+export const CreateFamilyInput = z
+  .object({ name: SafeLine(80).refine((s) => s.length > 0, 'Nome obrigatório'), parentId: Uuid.optional() })
+  .strict();
+/** Rename a family. */
+export const RenameFamilyInput = z.object({ name: SafeLine(80).refine((s) => s.length > 0, 'Nome obrigatório') }).strict();
+
+/**
+ * Declare that an article is equivalent to a brand reference (stocked or not). Equivalence is
+ * transitive: linking merges the two groups.
+ */
+export const AddEquivalenceInput = z.object({ brand: Brand, reference: ArticleRef }).strict();
 
 // ---------------------------------------------------------------- stock
 

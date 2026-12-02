@@ -1,9 +1,18 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.16
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.17
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
-**Product-owner rule (2026-11-10):** the entire autonomous WMS must be production-ready, verified
-and approved before any other ERP module starts. Status per criterion:
+**Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
+other modules may proceed; environment verification and independent review deferred until the
+full system is usable; no production release until the gate passes. Status per criterion:
 `docs/WMS_RELEASE_GATE.md`.
+
+## Now (owner request 2026-12-02) — WMS article and stock-screen changes
+
+- R1 article model — **done in v0.6.17** (ADR-0034).
+- R2 prices and receiving: last cost + last supplier at receiving, supplier list, general margin
+  → sale price, IVA 23 %, cost/price admin-only. Owner to answer: markup on cost or margin on price?
+- R3 merged stock/search screen (Reference · Description · Stock · Availability) + product window.
+- R4 styling to the owner's SVG template.
 
 Done in v0.6.0: T-01 (passkeys), T-08 (module boundaries), T-09 (self-approval and consumed-stock
 reversal tests; replenishment over-target is reported, not refused), T-10 (axe on every screen —

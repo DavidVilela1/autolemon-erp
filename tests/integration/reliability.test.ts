@@ -32,7 +32,7 @@ beforeAll(async () => {
   N.s1 = await node(A.admin, wh, 'LOCATION', 'R-L1', z);
   N.s2 = await node(A.admin, wh, 'LOCATION', 'R-L2', z);
   N.stage = await node(A.admin, wh, 'STAGING', 'R-REC');
-  sku = ok(await A.admin.post('/api/wms/skus', { code: 'REL-1', description: 'Artigo de fiabilidade' })).id;
+  sku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'REL-1', description: 'Artigo de fiabilidade' })).id;
   ok(await A.admin.post(wms('/stock/opening'), { lines: [{ skuId: sku, to: { nodeId: N.s1 }, qty: 10 }] }));
 });
 afterAll(async () => {

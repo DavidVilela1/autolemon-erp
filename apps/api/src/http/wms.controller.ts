@@ -3,7 +3,8 @@
  * permission checks, warehouse scoping (object-level authorization), RLS and idempotency.
  * @module wms/http
  *
- * Company-level:   /api/wms/skus, /api/wms/transfers, /api/wms/reports/in-transit
+ * Company-level:   /api/wms/skus, /api/wms/brands, /api/wms/families, /api/wms/transfers,
+ *                  /api/wms/reports/in-transit
  * Warehouse-level: /api/wms/w/:wh/... (warehouse id is authorised per request; staff may only
  *                  use their assigned warehouse, admins any warehouse of their company).
  * Every mutating WMS command requires an `Idempotency-Key` header.
@@ -12,12 +13,14 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req, 
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
+  AddEquivalenceInput,
   AdjustStockInput,
   ChangeStockStatusInput,
   CloseOutboundInput,
   CompletePutawayInput,
   CreateContainerInput,
   CreateCountInput,
+  CreateFamilyInput,
   CreateInboundInput,
   CreateNodeInput,
   CreateOutboundInput,
@@ -32,6 +35,7 @@ import {
   FoundStockInput,
   LedgerExportQuery,
   LedgerQuery,
+  MinStockInput,
   MoveContainerInput,
   MoveStockInput,
   OpeningStockInput,
@@ -40,16 +44,18 @@ import {
   ReceiveInput,
   ReceiveTransferInput,
   RecordCountInput,
+  RenameFamilyInput,
   SearchQuery,
+  SkuQuery,
   UnpackInput,
   UnpickInput,
   UpdateNodeInput,
+  UpdateSkuInput,
   ReplaceInboundLinesInput,
   ReplaceOutboundLinesInput,
   ReplenishmentRuleInput,
   ReturnDispositionInput,
   ReverseTransactionInput,
-  SafeLine,
   Uuid,
 } from '@autolemon/contracts';
 import { ValidationFailed } from '../common/errors.js';
@@ -61,17 +67,78 @@ import { actorOf, type AppRequest, idemKey, parse, uuidParam } from './http-util
 export class WmsCompanyController {
   constructor(@Inject(SERVICES) private readonly s: Services) {}
 
-  /** SKU list with optional search. */
+  /** Article search (reference, Reference 2, TecDoc, equivalent reference, barcode, description) with brand/family filters. */
   @Get('skus')
   skus(@Req() req: AppRequest, @Query() q: unknown) {
-    const p = parse(z.object({ q: SafeLine(60).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) }).strict(), q);
-    return this.s.skus.list(actorOf(req), p.q, p.limit);
+    return this.s.skus.list(actorOf(req), parse(SkuQuery, q));
   }
 
-  /** Create SKU. */
+  /** Create article. */
   @Post('skus')
   createSku(@Req() req: AppRequest, @Body() body: unknown) {
     return this.s.skus.create(actorOf(req), parse(CreateSkuInput, body));
+  }
+
+  /** Article with its equivalent references. */
+  @Get('skus/:id')
+  sku(@Req() req: AppRequest, @Param('id') id: string) {
+    return this.s.skus.get(actorOf(req), uuidParam(id));
+  }
+
+  /** Edit article data. */
+  @Put('skus/:id')
+  updateSku(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.skus.update(actorOf(req), uuidParam(id), parse(UpdateSkuInput, body));
+  }
+
+  /** Set or clear (minQty null) the article's minimum stock in a warehouse. */
+  @Put('skus/:id/min-stock')
+  minStock(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.skus.setMinStock(actorOf(req), uuidParam(id), parse(MinStockInput, body));
+  }
+
+  /** Declare the article equivalent to a brand reference (transitive). */
+  @Post('skus/:id/equivalences')
+  addEquivalence(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.skus.addEquivalence(actorOf(req), uuidParam(id), parse(AddEquivalenceInput, body));
+  }
+
+  /** Remove a reference from the article's equivalence group. */
+  @Post('skus/:id/equivalences/:eq/remove')
+  @HttpCode(200)
+  removeEquivalence(@Req() req: AppRequest, @Param('id') id: string, @Param('eq') eq: string) {
+    return this.s.skus.removeEquivalence(actorOf(req), uuidParam(id), uuidParam(eq));
+  }
+
+  /** Brands in use. */
+  @Get('brands')
+  brands(@Req() req: AppRequest) {
+    return this.s.skus.brands(actorOf(req));
+  }
+
+  /** Families and sub-families. */
+  @Get('families')
+  families(@Req() req: AppRequest) {
+    return this.s.skus.families(actorOf(req));
+  }
+
+  /** Create a family (or sub-family with parentId). */
+  @Post('families')
+  createFamily(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.skus.createFamily(actorOf(req), parse(CreateFamilyInput, body));
+  }
+
+  /** Rename a family. */
+  @Put('families/:id')
+  renameFamily(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.skus.renameFamily(actorOf(req), uuidParam(id), parse(RenameFamilyInput, body));
+  }
+
+  /** Delete an unused family. */
+  @Post('families/:id/remove')
+  @HttpCode(200)
+  removeFamily(@Req() req: AppRequest, @Param('id') id: string) {
+    return this.s.skus.removeFamily(actorOf(req), uuidParam(id));
   }
 
   /** CSV import (Content-Type: text/csv, ≤ 1 MB, ≤ 2000 rows, all-or-nothing). */

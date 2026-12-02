@@ -51,6 +51,7 @@ beforeAll(async () => {
   }
   sku = ok(
     await A.admin.post('/api/wms/skus', {
+      brand: 'TESTE',
       code: 'OIL-5W30',
       description: 'Óleo 5W30 1L',
       barcodes: [
@@ -59,7 +60,7 @@ beforeAll(async () => {
       ],
     }),
   ).id;
-  lotSku = ok(await A.admin.post('/api/wms/skus', { code: 'FLT-LOT', description: 'Filtro com lote', tracking: 'LOT' })).id;
+  lotSku = ok(await A.admin.post('/api/wms/skus', { brand: 'TESTE', code: 'FLT-LOT', description: 'Filtro com lote', tracking: 'LOT' })).id;
 });
 afterAll(async () => {
   await t?.close();
