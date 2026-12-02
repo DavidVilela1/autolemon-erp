@@ -159,7 +159,12 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
 
   // --- quality block: quarantine 1 unit in place (audited; blocking needs no step-up)
   await page.getByRole('button', { name: 'BRK-E2E' }).click();
-  await page
+  const product = page.getByRole('dialog');
+  await expect(product.getByRole('heading', { name: /BRK-E2E/ })).toBeVisible();
+  await expect(product).toContainText('Fornecedor E2E'); // last supplier
+  await expect(product).toContainText('15,99'); // sale price with IVA (administrator)
+  await product.getByText(/por localização/).click();
+  await product
     .getByRole('row', { name: /Disponível/ })
     .getByRole('button', { name: 'Estado' })
     .first()
@@ -173,11 +178,14 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await expect(quarantined).toHaveCount(1);
   await expect(quarantined).toContainText('1');
 
-  // --- cross-document search finds the SKU by its barcode
-  await go(page, 'Pesquisa', 'Pesquisa');
-  await page.getByRole('textbox', { name: 'Texto, número ou código de barras' }).fill('5600000009999');
-  await page.getByRole('button', { name: 'Pesquisar' }).click();
-  await expect(page.getByRole('cell', { name: 'BRK-E2E' })).toBeVisible();
+  // --- the same screen searches: by barcode, and nothing for an unknown reference
+  await product.getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const search = page.getByRole('textbox', { name: 'Pesquisar referência, descrição ou código de barras' });
+  await search.fill('5600000009999');
+  await expect(page.getByRole('button', { name: 'BRK-E2E' })).toBeVisible();
+  await search.fill('ZZZ-NADA');
+  await expect(page.getByText('Nenhum artigo encontrado.')).toBeVisible();
 
   // --- logout ends the server session
   await page.getByRole('button', { name: 'Sair' }).click();

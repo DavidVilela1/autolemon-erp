@@ -174,7 +174,7 @@ export function Select({
         onChange={(e) => onChange(e.target.value)}
         className="rounded border border-line-strong bg-surface px-2 py-1.5 text-base"
       >
-        <option value="">— escolher —</option>
+        {!options.some((o) => o.value === '') && <option value="">— escolher —</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -267,11 +267,14 @@ export function Table<T>({
   cols,
   empty = 'Sem registos.',
   rowKey,
+  onRowClick,
 }: {
   rows: T[];
   cols: Array<{ h: string; c: (r: T) => ReactNode; num?: boolean }>;
   empty?: string;
   rowKey: (r: T) => string;
+  /** Mouse convenience only: keep a button in the row for keyboard users. */
+  onRowClick?: (r: T) => void;
 }) {
   if (!rows.length) return <p className="text-sm text-ink-soft">{empty}</p>;
   return (
@@ -289,7 +292,11 @@ export function Table<T>({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={rowKey(r)} className="border-b border-line last:border-0 hover:bg-paper">
+            <tr
+              key={rowKey(r)}
+              className={`border-b border-line last:border-0 hover:bg-paper ${onRowClick ? 'cursor-pointer' : ''}`}
+              onClick={onRowClick && (() => onRowClick(r))}
+            >
               {cols.map((c) => (
                 <td key={c.h} className={`px-2 py-1.5 ${c.num ? 'num' : ''}`}>
                   {c.c(r)}

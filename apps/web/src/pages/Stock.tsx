@@ -1,237 +1,520 @@
 /**
- * @file Stock overview (per-SKU totals), stock positions and internal moves.
+ * @file "Stock": one screen to search articles and see their stock in the active warehouse
+ * (Reference · Description · Stock · Availability), plus other matches (documents, locations,
+ * boxes). Clicking an article opens the product window: article data, prices (administrators),
+ * stock here by location with move / quality-status actions, other warehouses, last entry and
+ * exit, equivalences (ADR-0036).
  * @module web/pages
  */
-import { useState } from 'react';
-import { api, fmtQty } from '../api';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { api, fmtDate, fmtMoney, fmtQty } from '../api';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, Select, Table, useAction, useLoad } from '../components/ui';
 import { useSession } from '../session';
-import { holderOptions, holderRef, loadContainers, loadNodes, loadPositions, type Row, STATUS_PT, wp } from '../wms-data';
+import {
+  familyLabel,
+  holderOptions,
+  holderRef,
+  loadContainers,
+  loadFamilies,
+  loadNodes,
+  loadPositions,
+  type Row,
+  type SkuRow,
+  STATUS_PT,
+  wp,
+} from '../wms-data';
 
-/** Stock overview screen. */
+interface StockArticle {
+  id: string;
+  code: string;
+  brand: string;
+  description: string;
+  onHand: string;
+  available: string;
+  minQty: string | null;
+  availability: Availability;
+}
+type Availability = 'SEM_STOCK' | 'STOCK_BAIXO' | 'EM_STOCK';
+
+interface Hit {
+  kind: 'inbound' | 'outbound' | 'transfer' | 'return' | 'count' | 'sku' | 'location' | 'container';
+  id: string;
+  label: string;
+  detail: string | null;
+  status: string | null;
+}
+
+/** pt-PT name of each other-result kind and the screen where it is handled. */
+const KIND: Record<Hit['kind'], { pt: string; href: string }> = {
+  inbound: { pt: 'Entrada', href: '#/rececao' },
+  outbound: { pt: 'Saída', href: '#/saidas' },
+  transfer: { pt: 'Transferência', href: '#/transferencias' },
+  return: { pt: 'Devolução', href: '#/devolucoes' },
+  count: { pt: 'Contagem', href: '#/contagens' },
+  sku: { pt: 'Artigo', href: '#/artigos' },
+  location: { pt: 'Localização', href: '#/estrutura' },
+  container: { pt: 'Caixa', href: '#/estrutura' },
+};
+
+const AVAILABILITY: Record<Availability, { pt: string; tone: 'ok' | 'warn' | 'danger' }> = {
+  EM_STOCK: { pt: 'Em stock', tone: 'ok' },
+  STOCK_BAIXO: { pt: 'Stock baixo', tone: 'warn' },
+  SEM_STOCK: { pt: 'Sem stock', tone: 'danger' },
+};
+
+/** Waits until typing pauses before searching. */
+function useDebounced<T>(value: T, ms = 250): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+/** Stock and search screen. */
 export function StockPage() {
-  const { activeWh, can, withStepUp } = useSession();
+  const { activeWh } = useSession();
   const wh = activeWh!.id;
-  const [skuId, setSkuId] = useState<string>();
-  const summary = useLoad(() => api<Row[]>('GET', `${wp(wh)}/stock/summary`), [wh]);
-  const positions = useLoad(() => loadPositions(wh, skuId), [wh, skuId]);
-  const nodes = useLoad(() => loadNodes(wh), [wh]);
-  const containers = useLoad(() => loadContainers(wh), [wh]);
-  const [move, setMove] = useState({ positionId: '', qty: '', to: '', reason: '', scan: '' });
-  const emptyStatus = { positionId: '', from: '', qty: '', toStatus: 'QUARANTINE', to: '', reason: '' };
-  const [st, setSt] = useState(emptyStatus);
-  const a = useAction();
+  const [q, setQ] = useState('');
+  const [brand, setBrand] = useState('');
+  const [familyId, setFamilyId] = useState('');
+  const [availability, setAvailability] = useState('');
+  const dq = useDebounced(q.trim());
+  const params = new URLSearchParams(Object.entries({ q: dq, brand, familyId, availability }).filter(([, v]) => v));
+  const articles = useLoad(() => api<StockArticle[]>('GET', `${wp(wh)}/stock/articles?${params}`), [wh, params.toString()]);
+  const others = useLoad(
+    () =>
+      dq
+        ? api<{ hits: Hit[] }>('GET', `${wp(wh)}/search?q=${encodeURIComponent(dq)}`).then((r) => r.hits.filter((h) => h.kind !== 'sku'))
+        : Promise.resolve([] as Hit[]),
+    [wh, dq],
+  );
+  const brands = useLoad(() => api<Array<{ brand: string }>>('GET', '/api/wms/brands'), []);
+  const families = useLoad(loadFamilies, []);
+  const fams = families.data ?? [];
+  const [open, setOpen] = useState<string>();
   return (
     <Page
       title="Stock"
-      purpose={`Existências do armazém ${activeWh!.code}: totais por artigo e posições físicas.`}
-      steps={['Escolha um artigo', 'Veja onde está', 'Mova stock livre se necessário']}
+      purpose={`Pesquise artigos e veja o stock do armazém ${activeWh!.code}. Clique num artigo para abrir a ficha.`}
+      steps={['Escreva ou leia uma referência', 'Filtre se precisar', 'Abra o artigo']}
     >
-      <Panel title="Totais por artigo">
-        {summary.loading ? (
+      <Panel>
+        <div className="grid gap-2 md:grid-cols-4">
+          <Field label="Pesquisar referência, descrição ou código de barras" value={q} onChange={setQ} maxLength={60} autoComplete="off" />
+          <Select
+            label="Marca"
+            value={brand}
+            onChange={setBrand}
+            options={[{ value: '', label: 'Todas' }, ...(brands.data ?? []).map((b) => ({ value: b.brand, label: b.brand }))]}
+          />
+          <Select
+            label="Família"
+            value={familyId}
+            onChange={setFamilyId}
+            options={[{ value: '', label: 'Todas' }, ...fams.map((f) => ({ value: f.id, label: familyLabel(f, fams) }))]}
+          />
+          <Select
+            label="Disponibilidade"
+            value={availability}
+            onChange={setAvailability}
+            options={[
+              { value: '', label: 'Todas' },
+              { value: 'COM_STOCK', label: 'Com stock' },
+              { value: 'EM_STOCK', label: 'Em stock' },
+              { value: 'STOCK_BAIXO', label: 'Stock baixo' },
+              { value: 'SEM_STOCK', label: 'Sem stock' },
+            ]}
+          />
+        </div>
+        {articles.loading && !articles.data ? (
           <Loading />
         ) : (
-          <Table
-            rows={summary.data ?? []}
-            rowKey={(r) => r.skuId!}
+          <Table<StockArticle>
+            rows={articles.data ?? []}
+            rowKey={(r) => r.id}
+            onRowClick={(r) => setOpen(r.id)}
+            empty="Nenhum artigo encontrado."
             cols={[
               {
-                h: 'Artigo',
+                h: 'Referência',
                 c: (r) => (
-                  <Button variant="ghost" small onClick={() => setSkuId(r.skuId!)}>
-                    {r.skuCode}
-                  </Button>
+                  <div>
+                    <Button variant="ghost" small onClick={() => setOpen(r.id)}>
+                      <span className="font-mono">{r.code}</span>
+                    </Button>
+                    <div className="px-2 text-xs text-ink-soft">{r.brand}</div>
+                  </div>
                 ),
               },
               { h: 'Descrição', c: (r) => r.description },
-              { h: 'Existência', c: (r) => fmtQty(r.onHand), num: true },
-              { h: 'Reservado', c: (r) => fmtQty(r.reserved), num: true },
-              { h: 'Disponível p/ alocar', c: (r) => <strong>{fmtQty(r.availableToAllocate)}</strong>, num: true },
-              { h: 'Por arrumar', c: (r) => fmtQty(r.received), num: true },
-              { h: 'Inspeção', c: (r) => fmtQty(r.inspection), num: true },
-              { h: 'Quarentena', c: (r) => fmtQty(r.quarantine), num: true },
-              { h: 'Separado', c: (r) => fmtQty(r.picked), num: true },
-              { h: 'Posições', c: (r) => r.positions, num: true },
+              { h: 'Stock', c: (r) => <strong>{fmtQty(r.available)}</strong>, num: true },
+              {
+                h: 'Disponibilidade',
+                c: (r) => <Pill tone={AVAILABILITY[r.availability].tone}>{AVAILABILITY[r.availability].pt}</Pill>,
+              },
             ]}
           />
         )}
-        <ErrorNotice error={summary.error} />
+        <ErrorNotice error={articles.error} />
       </Panel>
-      <Panel title={skuId ? 'Posições do artigo selecionado' : 'Todas as posições'}>
-        {skuId && (
-          <Button variant="ghost" small onClick={() => setSkuId(undefined)}>
-            Mostrar todas
-          </Button>
-        )}
-        {positions.loading ? (
-          <Loading />
-        ) : (
+      {(others.data ?? []).length > 0 && (
+        <Panel title={`Outros resultados (${others.data!.length})`}>
           <Table
-            rows={positions.data ?? []}
-            rowKey={(r) => r.id!}
+            rows={others.data!}
+            rowKey={(h) => `${h.kind}:${h.id}`}
             cols={[
-              { h: 'Artigo', c: (r) => r.skuCode },
-              { h: 'Localização', c: (r) => r.nodePath },
-              { h: 'Caixa', c: (r) => r.containerCode ?? '—' },
+              { h: 'Tipo', c: (h) => <Pill>{KIND[h.kind].pt}</Pill> },
+              { h: 'Identificação', c: (h) => <span className="font-mono">{h.label}</span> },
+              { h: 'Detalhe', c: (h) => h.detail ?? '—' },
+              { h: 'Estado', c: (h) => h.status ?? '—' },
               {
-                h: 'Estado',
-                c: (r) => (
-                  <Pill tone={r.status === 'AVAILABLE' ? 'ok' : r.status === 'DAMAGED' || r.status === 'QUARANTINE' ? 'danger' : 'warn'}>
-                    {STATUS_PT[r.status!] ?? r.status}
-                  </Pill>
+                h: 'Abrir',
+                c: (h) => (
+                  <a className="text-teal underline" href={KIND[h.kind].href}>
+                    Ir para {KIND[h.kind].pt.toLowerCase()}
+                  </a>
                 ),
               },
-              { h: 'Lote', c: (r) => r.lot || '—' },
-              {
-                h: 'Validade',
-                c: (r) =>
-                  r.expiresOn ? String(r.expired) === 'true' ? <Pill tone="danger">Expirado {r.expiresOn}</Pill> : r.expiresOn : '—',
-              },
-              { h: 'Existência', c: (r) => fmtQty(r.onHand), num: true },
-              { h: 'Reservado', c: (r) => fmtQty(r.reserved), num: true },
-              { h: 'Livre', c: (r) => fmtQty(r.free), num: true },
-              ...(can('wms.putaway') || can('wms.adjust')
-                ? [
-                    {
-                      h: 'Ação',
-                      c: (r: Row) => (
-                        <div className="flex gap-1">
-                          {can('wms.putaway') && (
-                            <Button small variant="secondary" onClick={() => setMove({ ...move, positionId: r.id! })}>
-                              Mover
-                            </Button>
-                          )}
-                          {can('wms.adjust') && ['AVAILABLE', 'QUARANTINE', 'DAMAGED', 'INSPECTION'].includes(r.status!) && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() =>
-                                setSt({
-                                  ...emptyStatus,
-                                  positionId: r.id!,
-                                  from: r.status!,
-                                  toStatus: r.status === 'AVAILABLE' ? 'QUARANTINE' : 'AVAILABLE',
-                                })
-                              }
-                            >
-                              Estado
-                            </Button>
-                          )}
-                        </div>
-                      ),
-                    },
-                  ]
-                : []),
             ]}
           />
-        )}
-      </Panel>
-      {move.positionId && (
-        <Panel title="Mover stock livre">
-          <Form
-            className="grid grid-cols-1 gap-3 md:grid-cols-5"
-            onSubmit={() =>
-              void a.run(async () => {
-                await api('POST', `${wp(wh)}/stock/move`, {
-                  positionId: move.positionId,
-                  qty: move.qty,
-                  to: holderRef(move.to),
-                  scan: move.scan,
-                  ...(move.reason ? { reason: move.reason } : {}),
-                });
-                setMove({ positionId: '', qty: '', to: '', reason: '', scan: '' });
-                summary.reload();
-                positions.reload();
-              }, 'Movimento registado.')
-            }
-          >
-            <Field label="Quantidade" value={move.qty} onChange={(v) => setMove({ ...move, qty: v })} required inputMode="decimal" />
-            <Select
-              label="Destino"
-              value={move.to}
-              onChange={(v) => setMove({ ...move, to: v })}
-              options={holderOptions(nodes.data, containers.data, ['SHELF', 'BIN', 'LOCATION', 'QUARANTINE', 'INSPECTION'])}
-              required
-            />
-            <Field label="Motivo" value={move.reason} onChange={(v) => setMove({ ...move, reason: v })} />
-            <Field
-              label="Ler etiqueta do destino"
-              value={move.scan}
-              onChange={(v) => setMove({ ...move, scan: v })}
-              required
-              autoComplete="off"
-              maxLength={64}
-            />
-            <div className="flex items-end gap-2">
-              <Button type="submit" disabled={a.busy}>
-                Mover
-              </Button>
-              <Button variant="secondary" onClick={() => setMove({ positionId: '', qty: '', to: '', reason: '', scan: '' })}>
-                Cancelar
-              </Button>
-            </div>
-          </Form>
         </Panel>
       )}
-      {st.positionId && (
-        <Panel title={`Alterar estado de qualidade (atual: ${STATUS_PT[st.from] ?? st.from})`}>
-          <p className="mb-2 text-sm text-ink-soft">
-            Bloquear stock (quarentena, danificado, inspeção) ou libertá-lo para venda. Libertar exige confirmação de identidade e um
-            destino de armazenagem (prateleira, bin ou localização). Tudo fica no registo de auditoria.
-          </p>
-          <Form
-            className="grid grid-cols-1 gap-3 md:grid-cols-5"
-            onSubmit={() =>
-              void a.run(async () => {
-                await withStepUp(() =>
-                  api('POST', `${wp(wh)}/stock/status`, {
-                    positionId: st.positionId,
-                    qty: st.qty,
-                    toStatus: st.toStatus,
-                    ...(st.to ? { to: holderRef(st.to) } : {}),
-                    reason: st.reason,
-                  }),
-                );
-                setSt(emptyStatus);
-                summary.reload();
-                positions.reload();
-              }, 'Estado alterado.')
-            }
-          >
-            <Field label="Quantidade" value={st.qty} onChange={(v) => setSt({ ...st, qty: v })} required inputMode="decimal" />
-            <Select
-              label="Novo estado"
-              value={st.toStatus}
-              onChange={(v) => setSt({ ...st, toStatus: v })}
-              options={['AVAILABLE', 'QUARANTINE', 'DAMAGED', 'INSPECTION']
-                .filter((x) => x !== st.from)
-                .map((x) => ({ value: x, label: STATUS_PT[x] ?? x }))}
-              required
-            />
-            <Select
-              label="Destino (vazio = mesmo local)"
-              value={st.to}
-              onChange={(v) => setSt({ ...st, to: v })}
-              options={holderOptions(
-                nodes.data,
-                containers.data,
-                st.toStatus === 'AVAILABLE' ? ['SHELF', 'BIN', 'LOCATION'] : ['QUARANTINE', 'INSPECTION', 'SHELF', 'BIN', 'LOCATION'],
-              )}
-            />
-            <Field label="Motivo" value={st.reason} onChange={(v) => setSt({ ...st, reason: v })} required maxLength={500} />
-            <div className="flex items-end gap-2">
-              <Button type="submit" disabled={a.busy}>
-                Confirmar
-              </Button>
-              <Button variant="secondary" onClick={() => setSt(emptyStatus)}>
-                Cancelar
-              </Button>
-            </div>
-          </Form>
-        </Panel>
-      )}
-      <ErrorNotice error={a.error} />
-      {a.message && <Notice kind="ok">{a.message}</Notice>}
+      {open && <ProductWindow key={open} skuId={open} onClose={() => (setOpen(undefined), articles.reload())} />}
     </Page>
+  );
+}
+
+interface WarehouseStock {
+  onHand: string;
+  available: string;
+  received: string;
+  inspection: string;
+  quarantine: string;
+  damaged: string;
+  picked: string;
+  reserved: string;
+  minQty: string | null;
+  availability: Availability;
+  lastEntry: { at: string; type: string; qty: string } | null;
+  lastExit: { at: string; type: string; qty: string } | null;
+  warehouses: Array<{ warehouseId: string; code: string; name: string; onHand: string; available: string }>;
+  equivalents: Array<{ skuId: string; available: string }>;
+}
+type Article = SkuRow & {
+  lastSupplierAt: string | null;
+  lastCostAt?: string | null;
+  equivalences: Array<{ id: string; brand: string; reference: string; skuId: string | null; description: string | null }>;
+};
+
+const MOVEMENT_PT: Record<string, string> = {
+  RECEIPT: 'Receção',
+  OPENING: 'Stock inicial',
+  TRANSFER_IN: 'Transferência recebida',
+  RETURN_RECEIPT: 'Devolução',
+  DISPATCH: 'Expedição',
+  TRANSFER_OUT: 'Transferência enviada',
+};
+
+/** Label / value pair in the product window. */
+function Item({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-soft">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
+/** Product window: everything about one article, with stock actions for this warehouse. */
+function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void }) {
+  const { activeWh, can, withStepUp, session } = useSession();
+  const admin = session?.user.role === 'ADMIN';
+  const wh = activeWh!.id;
+  const art = useLoad(() => api<Article>('GET', `/api/wms/skus/${skuId}`), [skuId]);
+  const stock = useLoad(() => api<WarehouseStock>('GET', `${wp(wh)}/stock/articles/${skuId}`), [wh, skuId]);
+  const positions = useLoad(() => loadPositions(wh, skuId), [wh, skuId]);
+  const nodes = useLoad(() => loadNodes(wh), [wh]);
+  const containers = useLoad(() => loadContainers(wh), [wh]);
+  const emptyMove = { positionId: '', qty: '', to: '', reason: '', scan: '' };
+  const [move, setMove] = useState(emptyMove);
+  const emptyStatus = { positionId: '', from: '', qty: '', toStatus: 'QUARANTINE', to: '', reason: '' };
+  const [st, setSt] = useState(emptyStatus);
+  const a = useAction();
+  const d = art.data;
+  const s = stock.data;
+  const reload = () => (stock.reload(), positions.reload());
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []); // keyboard and screen-reader users land in the window
+  const movement = (m: WarehouseStock['lastEntry']) =>
+    m ? `${fmtDate(m.at)} · ${MOVEMENT_PT[m.type] ?? m.type} · ${fmtQty(m.qty.replace('-', ''))}` : '—';
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="product-title"
+      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/50 p-4"
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <div ref={box} tabIndex={-1} className="w-full max-w-5xl rounded-md bg-surface p-5 shadow-lg outline-none">
+        <div className="mb-3 flex items-start justify-between gap-4">
+          <div>
+            <h2 id="product-title" className="text-lg font-semibold">
+              <span className="font-mono">{d?.code ?? '…'}</span> · {d?.brand}
+            </h2>
+            <p className="text-sm text-ink-soft">{d?.description}</p>
+          </div>
+          <Button variant="secondary" onClick={onClose}>
+            Fechar
+          </Button>
+        </div>
+        {!d || !s ? (
+          <Loading />
+        ) : (
+          <div className="grid gap-4">
+            <section aria-label="Dados do artigo">
+              <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+                <Item label="Família">{d.parentFamilyName ? `${d.parentFamilyName} › ${d.familyName}` : (d.familyName ?? '—')}</Item>
+                <Item label="Referência 2">{d.ref2 ?? '—'}</Item>
+                <Item label="Referência TecDoc">{d.tecdocRef ?? '—'}</Item>
+                <Item label="Peso">{d.weightKg ? `${fmtQty(d.weightKg)} kg` : '—'}</Item>
+                <Item label="Código de barras">{d.barcodes.map((b) => b.barcode).join(', ') || '—'}</Item>
+                <Item label="Último fornecedor">{d.lastSupplier ?? '—'}</Item>
+                <Item label="Última entrada">{movement(s.lastEntry)}</Item>
+                <Item label="Última saída">{movement(s.lastExit)}</Item>
+              </dl>
+            </section>
+            {admin && (
+              <section aria-label="Custos e preços" className="rounded border border-line p-3">
+                <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
+                  <Item label="Custo s/ IVA">{fmtMoney(d.lastCost, 4)}</Item>
+                  <Item label="Custo c/ IVA">{fmtMoney(d.lastCostWithVat, 4)}</Item>
+                  <Item label="Margem">{d.marginPct ? `${fmtQty(d.marginPct)} %` : '—'}</Item>
+                  <Item label="PVP s/ IVA">{fmtMoney(d.salePrice)}</Item>
+                  <Item label="PVP c/ IVA">{fmtMoney(d.salePriceWithVat)}</Item>
+                </dl>
+              </section>
+            )}
+            <section aria-label={`Stock em ${activeWh!.code}`}>
+              <h3 className="mb-1 text-sm font-semibold">Stock em {activeWh!.code}</h3>
+              <dl className="mb-2 grid grid-cols-2 gap-3 text-sm md:grid-cols-6">
+                <Item label="Disponível">
+                  {fmtQty(s.available)} <Pill tone={AVAILABILITY[s.availability].tone}>{AVAILABILITY[s.availability].pt}</Pill>
+                </Item>
+                <Item label="Stock mínimo">{fmtQty(s.minQty)}</Item>
+                <Item label="Reservado">{fmtQty(s.reserved)}</Item>
+                <Item label="Por arrumar">{fmtQty(s.received)}</Item>
+                <Item label="Bloqueado">{fmtQty(String(Number(s.quarantine) + Number(s.damaged) + Number(s.inspection)))}</Item>
+                <Item label="Separado">{fmtQty(s.picked)}</Item>
+              </dl>
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">
+                  Quantidade total {fmtQty(s.onHand)} — por localização ({(positions.data ?? []).length})
+                </summary>
+                <Table
+                  rows={positions.data ?? []}
+                  rowKey={(r) => r.id!}
+                  empty="Sem stock neste armazém."
+                  cols={[
+                    { h: 'Localização', c: (r) => r.nodePath },
+                    { h: 'Caixa', c: (r) => r.containerCode ?? '—' },
+                    {
+                      h: 'Estado',
+                      c: (r) => (
+                        <Pill
+                          tone={r.status === 'AVAILABLE' ? 'ok' : r.status === 'DAMAGED' || r.status === 'QUARANTINE' ? 'danger' : 'warn'}
+                        >
+                          {STATUS_PT[r.status!] ?? r.status}
+                        </Pill>
+                      ),
+                    },
+                    { h: 'Lote', c: (r) => r.lot || '—' },
+                    {
+                      h: 'Validade',
+                      c: (r) =>
+                        r.expiresOn ? String(r.expired) === 'true' ? <Pill tone="danger">Expirado {r.expiresOn}</Pill> : r.expiresOn : '—',
+                    },
+                    { h: 'Existência', c: (r) => fmtQty(r.onHand), num: true },
+                    { h: 'Reservado', c: (r) => fmtQty(r.reserved), num: true },
+                    { h: 'Livre', c: (r) => fmtQty(r.free), num: true },
+                    ...(can('wms.putaway') || can('wms.adjust')
+                      ? [
+                          {
+                            h: 'Ação',
+                            c: (r: Row) => (
+                              <div className="flex gap-1">
+                                {can('wms.putaway') && (
+                                  <Button small variant="secondary" onClick={() => setMove({ ...emptyMove, positionId: r.id! })}>
+                                    Mover
+                                  </Button>
+                                )}
+                                {can('wms.adjust') && ['AVAILABLE', 'QUARANTINE', 'DAMAGED', 'INSPECTION'].includes(r.status!) && (
+                                  <Button
+                                    small
+                                    variant="secondary"
+                                    onClick={() =>
+                                      setSt({
+                                        ...emptyStatus,
+                                        positionId: r.id!,
+                                        from: r.status!,
+                                        toStatus: r.status === 'AVAILABLE' ? 'QUARANTINE' : 'AVAILABLE',
+                                      })
+                                    }
+                                  >
+                                    Estado
+                                  </Button>
+                                )}
+                              </div>
+                            ),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </details>
+            </section>
+            {move.positionId && (
+              <section aria-label="Mover stock livre" className="rounded border border-line p-3">
+                <h3 className="mb-2 text-sm font-semibold">Mover stock livre</h3>
+                <Form
+                  className="grid grid-cols-1 gap-3 md:grid-cols-5"
+                  onSubmit={() =>
+                    void a.run(async () => {
+                      await api('POST', `${wp(wh)}/stock/move`, {
+                        positionId: move.positionId,
+                        qty: move.qty,
+                        to: holderRef(move.to),
+                        scan: move.scan,
+                        ...(move.reason ? { reason: move.reason } : {}),
+                      });
+                      setMove(emptyMove);
+                      reload();
+                    }, 'Movimento registado.')
+                  }
+                >
+                  <Field label="Quantidade" value={move.qty} onChange={(v) => setMove({ ...move, qty: v })} required inputMode="decimal" />
+                  <Select
+                    label="Destino"
+                    value={move.to}
+                    onChange={(v) => setMove({ ...move, to: v })}
+                    options={holderOptions(nodes.data, containers.data, ['SHELF', 'BIN', 'LOCATION', 'QUARANTINE', 'INSPECTION'])}
+                    required
+                  />
+                  <Field label="Motivo" value={move.reason} onChange={(v) => setMove({ ...move, reason: v })} />
+                  <Field
+                    label="Ler etiqueta do destino"
+                    value={move.scan}
+                    onChange={(v) => setMove({ ...move, scan: v })}
+                    required
+                    autoComplete="off"
+                    maxLength={64}
+                  />
+                  <div className="flex items-end gap-2">
+                    <Button type="submit" disabled={a.busy}>
+                      Mover
+                    </Button>
+                    <Button variant="secondary" onClick={() => setMove(emptyMove)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </Form>
+              </section>
+            )}
+            {st.positionId && (
+              <section aria-label="Alterar estado de qualidade" className="rounded border border-line p-3">
+                <h3 className="mb-1 text-sm font-semibold">Alterar estado de qualidade (atual: {STATUS_PT[st.from] ?? st.from})</h3>
+                <p className="mb-2 text-sm text-ink-soft">
+                  Bloquear stock (quarentena, danificado, inspeção) ou libertá-lo para venda. Libertar exige confirmação de identidade e um
+                  destino de armazenagem (prateleira, bin ou localização). Tudo fica no registo de auditoria.
+                </p>
+                <Form
+                  className="grid grid-cols-1 gap-3 md:grid-cols-5"
+                  onSubmit={() =>
+                    void a.run(async () => {
+                      await withStepUp(() =>
+                        api('POST', `${wp(wh)}/stock/status`, {
+                          positionId: st.positionId,
+                          qty: st.qty,
+                          toStatus: st.toStatus,
+                          ...(st.to ? { to: holderRef(st.to) } : {}),
+                          reason: st.reason,
+                        }),
+                      );
+                      setSt(emptyStatus);
+                      reload();
+                    }, 'Estado alterado.')
+                  }
+                >
+                  <Field label="Quantidade" value={st.qty} onChange={(v) => setSt({ ...st, qty: v })} required inputMode="decimal" />
+                  <Select
+                    label="Novo estado"
+                    value={st.toStatus}
+                    onChange={(v) => setSt({ ...st, toStatus: v })}
+                    options={['AVAILABLE', 'QUARANTINE', 'DAMAGED', 'INSPECTION']
+                      .filter((x) => x !== st.from)
+                      .map((x) => ({ value: x, label: STATUS_PT[x] ?? x }))}
+                    required
+                  />
+                  <Select
+                    label="Destino (vazio = mesmo local)"
+                    value={st.to}
+                    onChange={(v) => setSt({ ...st, to: v })}
+                    options={holderOptions(
+                      nodes.data,
+                      containers.data,
+                      st.toStatus === 'AVAILABLE' ? ['SHELF', 'BIN', 'LOCATION'] : ['QUARANTINE', 'INSPECTION', 'SHELF', 'BIN', 'LOCATION'],
+                    )}
+                  />
+                  <Field label="Motivo" value={st.reason} onChange={(v) => setSt({ ...st, reason: v })} required maxLength={500} />
+                  <div className="flex items-end gap-2">
+                    <Button type="submit" disabled={a.busy}>
+                      Confirmar
+                    </Button>
+                    <Button variant="secondary" onClick={() => setSt(emptyStatus)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </Form>
+              </section>
+            )}
+            <ErrorNotice error={a.error ?? art.error ?? stock.error} />
+            {a.message && <Notice kind="ok">{a.message}</Notice>}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section aria-label="Outros armazéns">
+                <h3 className="mb-1 text-sm font-semibold">Todos os armazéns</h3>
+                <Table
+                  rows={s.warehouses}
+                  rowKey={(w) => w.warehouseId}
+                  cols={[
+                    { h: 'Armazém', c: (w) => `${w.code} · ${w.name}` },
+                    { h: 'Livre', c: (w) => fmtQty(w.available), num: true },
+                    { h: 'Total', c: (w) => fmtQty(w.onHand), num: true },
+                  ]}
+                />
+              </section>
+              <section aria-label="Equivalências">
+                <h3 className="mb-1 text-sm font-semibold">Equivalências</h3>
+                <Table
+                  rows={d.equivalences}
+                  rowKey={(e) => e.id}
+                  empty="Sem equivalências."
+                  cols={[
+                    { h: 'Marca', c: (e) => e.brand },
+                    { h: 'Referência', c: (e) => <span className="font-mono">{e.reference}</span> },
+                    { h: 'Artigo', c: (e) => e.description ?? 'Não existe em stock' },
+                    {
+                      h: `Livre ${activeWh!.code}`,
+                      c: (e) => (e.skuId ? fmtQty(s.equivalents.find((x) => x.skuId === e.skuId)?.available ?? '0') : '—'),
+                      num: true,
+                    },
+                  ]}
+                />
+              </section>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

@@ -49,6 +49,7 @@ import {
   RenameFamilyInput,
   SearchQuery,
   SkuQuery,
+  StockArticleQuery,
   UnpackInput,
   UnpickInput,
   UpdateNodeInput,
@@ -272,6 +273,18 @@ export class WmsWarehouseController {
     const p = parse(z.object({ skuId: Uuid.optional() }).strict(), q);
     return this.s.stock.positions(actorOf(req), uuidParam(wh), p.skuId);
   }
+  /** Stock screen: article search with free stock and availability in this warehouse. */
+  @Get('stock/articles')
+  stockArticles(@Req() req: AppRequest, @Param('wh') wh: string, @Query() q: unknown) {
+    return this.s.stock.articles(actorOf(req), uuidParam(wh), parse(StockArticleQuery, q));
+  }
+
+  /** Product window (warehouse part): totals, last entry/exit, other warehouses, equivalents' stock. */
+  @Get('stock/articles/:skuId')
+  stockArticle(@Req() req: AppRequest, @Param('wh') wh: string, @Param('skuId') skuId: string) {
+    return this.s.stock.article(actorOf(req), uuidParam(wh), uuidParam(skuId));
+  }
+
   @Get('stock/summary')
   summary(@Req() req: AppRequest, @Param('wh') wh: string) {
     return this.s.stock.summary(actorOf(req), uuidParam(wh));

@@ -67,6 +67,32 @@ const ARTICLE_FROM = sql`skus s LEFT JOIN sku_families f ON f.id = s.family_id L
     JOIN inbound_orders o ON o.id = l.inbound_id JOIN suppliers sp ON sp.id = o.supplier_id
     WHERE l.sku_id = s.id AND l.last_received_at IS NOT NULL ORDER BY l.last_received_at DESC LIMIT 1) ls ON true`;
 
+/**
+ * Article search shared by the article list and the stock screen (aliases: `s` = skus, `f` =
+ * sku_families). `q` matches the reference, Reference 2 and TecDoc reference ignoring case, spaces
+ * and separators, a reference equivalent to the article, an exact barcode, or the description;
+ * exact and prefix reference matches sort first. Brand compares case-insensitively; a family
+ * includes its sub-families.
+ */
+export function articleSearch(companyId: string, f: { q?: string; brand?: string; familyId?: string }) {
+  const qn = f.q ? normaliseRef(f.q) || null : null;
+  const term = f.q ? `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
+  const qLike = qn ? `%${qn}%` : null;
+  // shortcut: substring LIKE without a trigram index scans the company's articles; add pg_trgm indexes past ~50k articles.
+  return {
+    where: sql`s.company_id = ${companyId}
+      AND (${f.brand ?? null}::text IS NULL OR s.brand_norm = ${brandNorm(f.brand ?? '')})
+      AND (${f.familyId ?? null}::uuid IS NULL OR s.family_id = ${f.familyId ?? null}::uuid OR f.parent_id = ${f.familyId ?? null}::uuid)
+      AND (${term}::text IS NULL
+        OR s.description ILIKE ${term}
+        OR EXISTS (SELECT 1 FROM sku_barcodes b WHERE b.sku_id = s.id AND b.barcode = ${f.q ?? null})
+        OR (${qLike}::text IS NOT NULL AND (s.code_norm LIKE ${qLike} OR s.ref2_norm LIKE ${qLike} OR s.tecdoc_norm LIKE ${qLike}
+          OR EXISTS (SELECT 1 FROM sku_equivalences e JOIN sku_equivalences m ON m.company_id = e.company_id AND m.group_id = e.group_id
+             WHERE e.company_id = s.company_id AND e.brand_norm = s.brand_norm AND e.ref_norm = s.code_norm AND m.ref_norm LIKE ${qLike}))))`,
+    order: sql`(s.code_norm = ${qn ?? ''}) DESC, (${qn}::text IS NOT NULL AND s.code_norm LIKE ${(qn ?? '') + '%'}) DESC, s.code, s.brand`,
+  };
+}
+
 /** Margin is a price setting: administrators only. */
 const assertMarginAllowed = (actor: Actor, marginPct: unknown) => {
   if (marginPct !== undefined && actor.role !== 'ADMIN') throw new Forbidden('margin_admin_only', 'Só administradores definem a margem');
@@ -86,26 +112,12 @@ export class SkuService {
    */
   async list(actor: Actor, f: z.infer<typeof SkuQuery>) {
     requirePermission(actor, 'wms.view');
-    const qn = f.q ? normaliseRef(f.q) || null : null;
-    const term = f.q ? `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
-    const qLike = qn ? `%${qn}%` : null;
-    // shortcut: substring LIKE without a trigram index scans the company's articles; add pg_trgm indexes past ~50k articles.
+    const { where, order } = articleSearch(actor.companyId, f);
     return this.database.tenantTx(companyScope(actor), (tx) =>
       rows(
         tx,
-        sql`SELECT ${articleColumns(actor.role === 'ADMIN')}
-            FROM ${ARTICLE_FROM}
-            WHERE s.company_id = ${actor.companyId}
-              AND (${f.brand ?? null}::text IS NULL OR s.brand_norm = ${brandNorm(f.brand ?? '')})
-              AND (${f.familyId ?? null}::uuid IS NULL OR s.family_id = ${f.familyId ?? null}::uuid OR f.parent_id = ${f.familyId ?? null}::uuid)
-              AND (${term}::text IS NULL
-                OR s.description ILIKE ${term}
-                OR EXISTS (SELECT 1 FROM sku_barcodes b WHERE b.sku_id = s.id AND b.barcode = ${f.q ?? null})
-                OR (${qLike}::text IS NOT NULL AND (s.code_norm LIKE ${qLike} OR s.ref2_norm LIKE ${qLike} OR s.tecdoc_norm LIKE ${qLike}
-                  OR EXISTS (SELECT 1 FROM sku_equivalences e JOIN sku_equivalences m ON m.company_id = e.company_id AND m.group_id = e.group_id
-                     WHERE e.company_id = s.company_id AND e.brand_norm = s.brand_norm AND e.ref_norm = s.code_norm AND m.ref_norm LIKE ${qLike}))))
-            ORDER BY (s.code_norm = ${qn ?? ''}) DESC, (${qn}::text IS NOT NULL AND s.code_norm LIKE ${(qn ?? '') + '%'}) DESC, s.code, s.brand
-            LIMIT ${Math.min(Math.max(f.limit, 1), 500)}`,
+        sql`SELECT ${articleColumns(actor.role === 'ADMIN')} FROM ${ARTICLE_FROM}
+            WHERE ${where} ORDER BY ${order} LIMIT ${Math.min(Math.max(f.limit, 1), 500)}`,
       ),
     );
   }

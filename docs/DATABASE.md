@@ -1,4 +1,4 @@
-# Database — AutoLemon ERP v0.6.18
+# Database — AutoLemon ERP v0.6.19
 
 Owning module: platform/db. Engine: PostgreSQL 18 (target; Docker Compose) — the automated test
 evidence in this build was produced on PostgreSQL **16.15** because the build environment could
@@ -22,6 +22,7 @@ not pull the 18 image (see `docs/PROJECT_STATE.md`). No 17/18-only features are 
 | `0012_audit_digest_runs_index.sql` | partial index `security_audit_digest_runs` (newest scheduled audit-digest run, read by the security monitor) — ADR-0033                                                                                                                                                                                                                                                                     |
 | `0013_article_model.sql`           | Brand + Reference identity (`skus_brand_reference_key` on generated `brand_norm`, `code_norm`), `ref2` (unique when set), `tecdoc_ref`, `family_id`, `weight_kg`; brand mandatory; `manufacturer_ref` dropped; `sku_families` (two levels, trigger `family_depth`), `sku_min_stock` (per warehouse, warehouse RLS), `sku_equivalences` (groups of brand references, company RLS) — ADR-0034 |
 | `0014_costs_and_prices.sql`        | `suppliers` (company RLS, name unique ignoring case/spaces), `inbound_orders.supplier_id`, `inbound_lines.unit_cost` (EUR without IVA) and `last_received_at` (+ index `inbound_lines_last_receipt`), `skus.margin_pct` (markup %) — ADR-0035                                                                                                                                               |
+| `0015_stock_by_warehouse.sql`      | `wms_sku_stock_by_warehouse(sku)` — SECURITY DEFINER, aggregated on-hand / free per warehouse of one article for `app_company()` only (product window, ADR-0036)                                                                                                                                                                                                                            |
 
 Runner: `apps/api/src/db/migrator.ts` — forward-only, one transaction per file, advisory lock,
 SHA-256 checksum per applied file (edited applied migration ⇒ abort). Migrations run with the

@@ -40,7 +40,7 @@ Totals over 253 L1+L2 requirements: I+T 94 · I 66 · P 2 · O 0 · ENV 13 · N/
 | V1.1.1 | 2 | I | `packages/contracts/src/wms.ts` | Fastify decodes URL/JSON once; Zod validates the decoded value; passwords NFC-normalised once before screening and hashing. |
 | V1.1.2 | 2 | I+T | `tests/security/attacks.test.ts` | React escapes at render time; SQL is parameterised by the driver; CSV cells are neutralised when written. |
 | V1.2.1 | 1 | I+T | `tests/security/attacks.test.ts`<br>`tests/e2e/warehouse.spec.ts` | JSON API only (no server-rendered HTML); React text rendering; no dangerouslySetInnerHTML (lint + SAST-lite). |
-| V1.2.2 | 1 | I | `apps/web/src/pages/Search.tsx` | URLs built in the SPA use encodeURIComponent for user text; ids are UUIDs validated server-side; no user-supplied URL schemes are rendered as links. |
+| V1.2.2 | 1 | I | `apps/web/src/pages/Stock.tsx` | URLs built in the SPA use encodeURIComponent or URLSearchParams for user text; ids are UUIDs validated server-side; no user-supplied URL schemes are rendered as links. |
 | V1.2.3 | 1 | I+T | `tests/security/attacks.test.ts` | JSON produced by JSON.stringify (Fastify serialiser); no JavaScript generated from data. |
 | V1.2.4 | 1 | I+T | `tests/security/attacks.test.ts`<br>`tests/security/isolation.test.ts` | Drizzle sql templates with bound parameters everywhere; raw-SQL review gate in security:scan; LIKE wildcards escaped in search. |
 | V1.2.5 | 1 | I | `scripts/security-scan.mjs` | The API never spawns OS commands. Operator scripts call pg_dump/psql with argument arrays (no shell interpolation). |

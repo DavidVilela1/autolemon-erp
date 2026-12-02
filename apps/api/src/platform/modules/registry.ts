@@ -26,7 +26,7 @@ export interface ModuleDescriptor {
 export const INSTALLED_MODULES: readonly ModuleDescriptor[] = [
   {
     id: 'wms',
-    version: '0.6.18',
+    version: '0.6.19',
     description: 'Autonomous Warehouse Management System',
     requires: [],
     core: true,

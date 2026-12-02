@@ -32,8 +32,8 @@
     {
       "id": "V1.2.2",
       "status": "I",
-      "evidence": ["apps/web/src/pages/Search.tsx"],
-      "note": "URLs built in the SPA use encodeURIComponent for user text; ids are UUIDs validated server-side; no user-supplied URL schemes are rendered as links."
+      "evidence": ["apps/web/src/pages/Stock.tsx"],
+      "note": "URLs built in the SPA use encodeURIComponent or URLSearchParams for user text; ids are UUIDs validated server-side; no user-supplied URL schemes are rendered as links."
     },
     {
       "id": "V1.2.3",

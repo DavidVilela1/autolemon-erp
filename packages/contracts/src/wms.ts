@@ -190,6 +190,11 @@ export const SkuQuery = z
   })
   .strict();
 
+/** Stock availability of an article in a warehouse: none, at or below its minimum, above it. */
+export const AVAILABILITY = ['SEM_STOCK', 'STOCK_BAIXO', 'EM_STOCK'] as const;
+/** Stock screen search: article filters plus availability (COM_STOCK = low or in stock). */
+export const StockArticleQuery = SkuQuery.extend({ availability: z.enum([...AVAILABILITY, 'COM_STOCK']).optional() }).strict();
+
 /** Family (top level) or sub-family (with parentId). Two levels only. */
 export const CreateFamilyInput = z
   .object({ name: SafeLine(80).refine((s) => s.length > 0, 'Nome obrigatório'), parentId: Uuid.optional() })

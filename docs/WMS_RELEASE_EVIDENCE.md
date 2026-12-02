@@ -1,4 +1,4 @@
-# WMS release evidence — v0.6.18
+# WMS release evidence — v0.6.19
 
 Owning module: release management. Companion of `docs/WMS_RELEASE_GATE.md` (criteria and
 status, generated from `docs/WMS_RELEASE_STATUS.json`). This file records **how** each piece of
@@ -31,6 +31,16 @@ Node 22.x) for the v0.5 code after the CI fixes; those logs are not attached.
 | `pnpm backup:local` + `pnpm restore:smoke` | backup of the current schema restored + verified (1.8 s); no migration in v0.6.8                                                                                            | E-03, S-03 (local key only), O-03 (local only) |
 | `pnpm build`                               | contracts + API + web (390 kB JS / 109 kB gzip)                                                                                                                             | —                                              |
 | Clean room from the ZIP                    | see `docs/PROJECT_STATE.md` §5                                                                                                                                              | E-06                                           |
+
+## 2d. v0.6.19 stock screen and product window (F-02, F-05, ADR-0036)
+
+`tests/integration/stock-screen.test.ts` (4 tests): every matching article with free stock and
+availability from the warehouse minimum (per warehouse), availability filters, search by an
+equivalent reference, product window totals, last entry, totals of all warehouses for staff of
+one warehouse (aggregates only), equivalents' free stock, refusal of another warehouse (404) and
+another company. `acceptance.test.ts` checks the last exit after a dispatch. E2E: product window
+(last supplier, price with IVA, quality-status change inside it) and search on the same screen;
+axe WCAG 2.2 AA on the screen.
 
 ## 2c. v0.6.18 costs and prices (F-02, F-04, ADR-0035)
 

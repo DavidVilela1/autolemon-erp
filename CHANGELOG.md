@@ -2,6 +2,34 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.19-WMS] — 2026-12-02
+
+Owner request, release R3 of the WMS article and stock-screen changes: one stock/search screen
+and the product window (ADR-0036). Gate state stays **`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 ·
+BLOCKED 10 · NOT_RUN 1). One migration (0015, a read-only function).
+
+### Changed
+
+- **"Stock" and "Pesquisa" are one screen** (Stock): search as you type over every article
+  reference, barcode and description, filters Marca / Família / Disponibilidade, results
+  Referência · Descrição · Stock · Disponibilidade ("Sem stock", "Stock baixo" at or below the
+  warehouse minimum, "Em stock"). Documents, locations and boxes appear under "Outros
+  resultados". The separate "Pesquisa" screen is removed.
+- Dropdowns show the screen's own empty choice ("Todas", "— sem família —") instead of a generic
+  "— escolher —" next to it.
+
+### Added
+
+- **Product window** (click an article): article data, last supplier, last entry and last exit,
+  cost and sale price with and without IVA (administrators), stock here with the total expandable
+  per location (with Move and quality-status actions), totals in all warehouses, equivalences
+  with their free stock here.
+- API: `GET /api/wms/w/:wh/stock/articles` and `GET /api/wms/w/:wh/stock/articles/:skuId`.
+- Migration 0015: `wms_sku_stock_by_warehouse(sku)` — aggregated per-warehouse totals of one
+  article for the caller's company, so staff see other warehouses' quantities without wider access.
+- Tests: `tests/integration/stock-screen.test.ts` (4); acceptance test checks the last exit;
+  e2e opens the product window, changes a quality status there and searches on the same screen.
+
 ## [0.6.18-WMS] — 2026-12-02
 
 Owner request, release R2 of the WMS article and stock-screen changes: costs, suppliers and sale

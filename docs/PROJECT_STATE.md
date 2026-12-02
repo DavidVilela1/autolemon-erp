@@ -1,8 +1,8 @@
-# Project state — AutoLemon ERP v0.6.18-WMS
+# Project state — AutoLemon ERP v0.6.19-WMS
 
 Owning module: repository. Last updated: 2026-12-02 (Europe/Lisbon). Archive:
-`AutoLemon-ERP-v0.6.18-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
-`AutoLemon-ERP-v0.6.18-WMS.zip.sha256` (a file cannot contain its own hash).
+`AutoLemon-ERP-v0.6.19-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
+`AutoLemon-ERP-v0.6.19-WMS.zip.sha256` (a file cannot contain its own hash).
 
 ## 1. Summary
 
@@ -14,6 +14,12 @@ No other ERP business module has been started. **Owner decision (2026-12-02):** 
 code-complete; development of other modules may proceed; environment verification and
 independent review deferred until the full system is usable; no production release until the gate
 passes.
+
+v0.6.19 (2026-12-02, owner request, release R3): "Stock" and "Pesquisa" merged into one screen
+(search as you type, brand/family/availability filters, Reference · Description · Stock ·
+Availability) and a product window (data, prices for admins, stock by location with actions,
+all warehouses, last entry/exit, equivalences) — ADR-0036. Migration 0015 (read-only function
+for per-warehouse totals).
 
 v0.6.18 (2026-12-02, owner request, release R2): costs, suppliers and sale prices (ADR-0035) —
 a simple supplier list; unit cost per receipt line (admin, also after receipt); last cost and last
@@ -138,6 +144,10 @@ accessibility sweep, and the release gate as code.
 
 ## 3. Migrations and rollback plan
 
+v0.6.19 adds **`0015_stock_by_warehouse.sql`**: a `SECURITY DEFINER` function returning aggregated
+per-warehouse totals of one article for the caller's company (ADR-0036). Additive. Rollback:
+redeploy v0.6.18.
+
 v0.6.18 adds **`0014_costs_and_prices.sql`**: table `suppliers` (RLS), `inbound_orders.supplier_id`,
 `inbound_lines.unit_cost` and `last_received_at` (back-filled from the document date for lines
 already received), index `inbound_lines_last_receipt`, `skus.margin_pct`. Additive. Upgrade:
@@ -218,18 +228,18 @@ Environment: Ubuntu 24.04, Node **22.23.4**, pnpm **12.18.0**, PostgreSQL **16.1
 local cluster), 2 vCPU / 7.8 GB, Google Chrome for Testing for Playwright. Docker, PostgreSQL 18
 and Node 26 were not available here.
 
-| Command                                      | Result                                                                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check` / `lint` / `typecheck`   | clean; documentation gate 154 files, 411 exported symbols                                                                                   |
-| `pnpm api:check`                             | OpenAPI matches code (117 paths)                                                                                                            |
-| `pnpm gate:check`                            | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                          |
-| `pnpm test:all`                              | exit 0 — unit 57, integration 73 (incl. `articles.test.ts` 9, `prices.test.ts` 5), security 121, e2e 2; no API/Vite process left afterwards |
-| `pnpm test:load` (smoke)                     | PASSED — 500 SKUs / 2 000 positions / 8 users: 189 req/s, 0 errors, 0 deadlocks                                                             |
-| `pnpm test:load -- --profile representative` | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)           |
-| `pnpm test:load -- --profile ledger-growth`  | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                     |
-| `pnpm security:scan`                         | all PASS incl. **gitleaks 8.24.3**; production audit clean; all-deps 2 moderate, dev-only, excepted (SEC-OPEN-009); SBOM 122 components     |
-| `pnpm backup:local` / `restore:smoke`        | written (off-site NOT CONFIGURED) / PASSED (2.1 s) — the backup was at schema 0012 with data; 0013 and 0014 applied on restore and verified |
-| `pnpm build`                                 | contracts + API + web (401 kB JS / 112 kB gzip)                                                                                             |
+| Command                                      | Result                                                                                                                                        |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` / `lint` / `typecheck`   | clean; documentation gate 155 files, 413 exported symbols                                                                                     |
+| `pnpm api:check`                             | OpenAPI matches code (119 paths)                                                                                                              |
+| `pnpm gate:check`                            | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                            |
+| `pnpm test:all`                              | exit 0 — unit 57, integration 77 (incl. `articles` 9, `prices` 5, `stock-screen` 4), security 121, e2e 2; no API/Vite process left afterwards |
+| `pnpm test:load` (smoke)                     | PASSED — 500 SKUs / 2 000 positions / 8 users: 177 req/s, 0 errors, 0 deadlocks                                                               |
+| `pnpm test:load -- --profile representative` | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)             |
+| `pnpm test:load -- --profile ledger-growth`  | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                       |
+| `pnpm security:scan`                         | all PASS incl. **gitleaks 8.24.3**; production audit clean; all-deps 2 moderate, dev-only, excepted (SEC-OPEN-009); SBOM 122 components       |
+| `pnpm backup:local` / `restore:smoke`        | written (off-site NOT CONFIGURED) / PASSED (2.0 s) — the backup was at schema 0012 with data; 0013–0015 applied on restore and verified       |
+| `pnpm build`                                 | contracts + API + web (407 kB JS / 113 kB gzip)                                                                                               |
 
 Not run here: Docker Compose stack, PostgreSQL 18, Node 26, CodeQL/Trivy (CI only), DAST, the
 stress profile (last run v0.6.8), load on production-equivalent hardware or over a network,
@@ -238,8 +248,8 @@ production control.
 
 ## 5. Clean-room verification from the ZIP
 
-Run 2026-12-02 on the v0.6.18 archive: copied only the ZIP + `.sha256` into an empty directory
-**whose path contains a space** (`/tmp/cr 24`) and followed `README-LOCAL-TESTING.md` "Without
+Run 2026-12-02 on the v0.6.19 archive: copied only the ZIP + `.sha256` into an empty directory
+**whose path contains a space** (`/tmp/cr 25`) and followed `README-LOCAL-TESTING.md` "Without
 Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database). Linux only; the Docker
 image build and Trivy image scan run only in CI (no Docker in this workspace).
 
@@ -248,10 +258,10 @@ image build and Trivy image scan run only in CI (no Docker in this workspace).
 | `sha256sum -c`                                              | OK                                                                                                    |
 | extract → `autolemon-erp/`                                  | OK — no `.env`, `node_modules`, `.git`, `invitations-dev.txt`, backups, artifacts, `*.pem` or digests |
 | `pnpm install --frozen-lockfile`                            | OK (Node 22.23.4, pnpm 12.18.0)                                                                       |
-| `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 14 migrations applied (0001…0014); seed OK (incl. supplier, margins, one costed delivery)             |
-| `pnpm test:all` (format, lint, typecheck, OpenAPI, gate…)   | **exit 0** — unit 57, integration 73, security 121, e2e 2; no API/Vite process left afterwards        |
+| `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 15 migrations applied (0001…0015); seed OK                                                            |
+| `pnpm test:all` (format, lint, typecheck, OpenAPI, gate…)   | **exit 0** — unit 57, integration 77, security 121, e2e 2; no API/Vite process left afterwards        |
 | `pnpm security:scan` (as the CI verify job)                 | exit 0                                                                                                |
-| `pnpm backup:local` → `pnpm restore:smoke`                  | PASSED (2.9 s)                                                                                        |
+| `pnpm backup:local` → `pnpm restore:smoke`                  | PASSED (2.0 s)                                                                                        |
 | `pnpm build`                                                | exit 0                                                                                                |
 
 The final archive differs from the clean-room archive only in this section.
@@ -281,12 +291,9 @@ The final archive differs from the clean-room archive only in this section.
 
 ## 7. Next three WMS tasks
 
-1. **R3 — merged stock and search screen** with Reference · Description · Stock · Availability
-   ("Sem stock" / "Stock baixo" / "Em stock" from the minimum), availability filter, and the
-   product window (article data, cost/sale with and without IVA for admins, quantity per location,
-   weight, last supplier, other warehouses, last entry and exit, equivalences with stock).
-2. **R4 — styling** to the owner's SVG template (#F8F7F2 background, 260 px #101218 sidebar,
+1. **R4 — styling** to the owner's SVG template (#F8F7F2 background, 260 px #101218 sidebar,
    #E9FF36 accent, monospace logo and breadcrumb, black table header, square corners), pt-PT kept.
-3. Re-run the representative load profile with the new article search and price columns.
+2. Re-run the representative load profile with the new stock screen and article search.
+3. Owner review of R1–R3 on real-looking data; then the next module (owner decision 2026-12-02).
 
 Deferred by the owner until the full system is usable: O-02, E-04, S-03, staging (T-05).

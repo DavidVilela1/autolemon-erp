@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.18",
+  "version": "0.6.19",
   "updatedAt": "2026-12-02",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
@@ -85,9 +85,10 @@
       "verificationMethod": "Server rejects a scanned label ≠ destination (SCAN_MISMATCH) for putaway, stock move, container move; e2e scans wrong then right label; replenishment UI now also requires the scan",
       "evidence": [
         "tests/integration/reliability.test.ts (scan verification)",
-        "tests/e2e/warehouse.spec.ts"
+        "tests/e2e/warehouse.spec.ts",
+        "tests/integration/stock-screen.test.ts (stock screen, availability, product window, other-warehouse totals)"
       ],
-      "verifiedAt": "2026-11-10",
+      "verifiedAt": "2026-12-02",
       "reviewer": "Claude (AI developer, self-verification) — independent human reviewer: not assigned",
       "status": "PASS",
       "openAction": "Field test with real scanners (O-06)"

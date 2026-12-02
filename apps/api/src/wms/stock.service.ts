@@ -16,9 +16,11 @@ import type {
   MoveStockInput,
   OpeningStockInput,
   ReverseTransactionInput,
+  StockArticleQuery,
 } from '@autolemon/contracts';
 import { Conflict, NotFound } from '../common/errors.js';
 import { one, row, rows } from '../db/database.js';
+import { articleSearch } from './sku.service.js';
 import { type Actor, requirePermission, requireStepUp } from '../platform/authz/actor.js';
 import type { AuditService } from '../platform/audit/audit.service.js';
 import {
@@ -58,6 +60,85 @@ export class StockService {
     private readonly audit: AuditService,
     private readonly stepUpMinutes: number,
   ) {}
+
+  /**
+   * Stock screen: articles matching the search with their free available quantity in this
+   * warehouse and an availability from the warehouse minimum — "SEM_STOCK" at 0, "STOCK_BAIXO" at
+   * or below the minimum, "EM_STOCK" above it (articles with no stock are included).
+   */
+  async articles(actor: Actor, warehouseId: string, f: z.infer<typeof StockArticleQuery>) {
+    const { where, order } = articleSearch(actor.companyId, f);
+    const free = sql`coalesce(t.available, 0)`;
+    const availability = sql`CASE WHEN ${free} <= 0 THEN 'SEM_STOCK' WHEN ${free} <= m.min_qty THEN 'STOCK_BAIXO' ELSE 'EM_STOCK' END`;
+    return this.runner.read(actor, warehouseId, 'wms.view', (ctx) =>
+      rows(
+        ctx.tx,
+        sql`SELECT s.id, s.code, s.brand, s.description, t."onHand", ${free}::text AS available,
+              m.min_qty::text AS "minQty", ${availability} AS availability
+            FROM skus s
+            LEFT JOIN sku_families f ON f.id = s.family_id
+            LEFT JOIN sku_min_stock m ON m.sku_id = s.id AND m.warehouse_id = ${warehouseId}
+            LEFT JOIN LATERAL (${stockTotals(warehouseId, sql`s.id`)}) t ON true
+            WHERE ${where}
+              AND (${f.availability ?? null}::text IS NULL
+                OR ${availability} = ${f.availability ?? null}
+                OR (${f.availability ?? null} = 'COM_STOCK' AND ${free} > 0))
+            ORDER BY ${order} LIMIT ${Math.min(Math.max(f.limit, 1), 500)}`,
+      ),
+    );
+  }
+
+  /**
+   * Product window, warehouse part: totals by stock status here, last entry and last exit here,
+   * totals in every warehouse of the company (aggregates only, ADR-0036) and the free quantity
+   * here of each stocked equivalent. Article data and prices come from `GET /api/wms/skus/:id`.
+   */
+  async article(actor: Actor, warehouseId: string, skuId: string) {
+    return this.runner.read(actor, warehouseId, 'wms.view', async (ctx) => {
+      const s = await one<{ minQty: string | null }>(
+        ctx.tx,
+        sql`SELECT m.min_qty::text AS "minQty" FROM skus s
+            LEFT JOIN sku_min_stock m ON m.sku_id = s.id AND m.warehouse_id = ${warehouseId} WHERE s.id = ${skuId}`,
+        'Artigo',
+      );
+      const totals = await one<Record<string, string>>(ctx.tx, stockTotals(warehouseId, sql`${skuId}::uuid`));
+      const movement = (types: string[], direction: ReturnType<typeof sql>) =>
+        row(
+          ctx.tx,
+          sql`SELECT max(l.created_at) AS at, t.txn_type AS type, sum(l.qty_delta)::text AS qty
+              FROM (SELECT l.txn_id, l.created_at FROM inventory_ledger l JOIN inventory_transactions t ON t.id = l.txn_id
+                     WHERE l.warehouse_id = ${warehouseId} AND l.sku_id = ${skuId} AND ${direction}
+                       AND t.txn_type IN (${sql.join(
+                         types.map((x) => sql`${x}`),
+                         sql`, `,
+                       )})
+                     ORDER BY l.created_at DESC, l.id DESC LIMIT 1) last
+              JOIN inventory_ledger l ON l.txn_id = last.txn_id AND l.sku_id = ${skuId}
+              JOIN inventory_transactions t ON t.id = l.txn_id
+              GROUP BY t.id, t.txn_type`,
+        );
+      const lastEntry = (await movement(['RECEIPT', 'OPENING', 'TRANSFER_IN', 'RETURN_RECEIPT'], sql`l.qty_delta > 0`)) ?? null;
+      const lastExit = (await movement(['DISPATCH', 'TRANSFER_OUT'], sql`l.qty_delta < 0`)) ?? null;
+      const warehouses = await rows(
+        ctx.tx,
+        sql`SELECT warehouse_id AS "warehouseId", code, name, on_hand::text AS "onHand", available::text AS available
+            FROM wms_sku_stock_by_warehouse(${skuId})`,
+      );
+      const equivalents = await rows(
+        ctx.tx,
+        sql`SELECT s2.id AS "skuId", ${sql`coalesce(t.available, 0)`}::text AS available
+            FROM skus s
+            JOIN sku_equivalences e ON e.company_id = s.company_id AND e.brand_norm = s.brand_norm AND e.ref_norm = s.code_norm
+            JOIN sku_equivalences q ON q.company_id = e.company_id AND q.group_id = e.group_id AND q.id <> e.id
+            JOIN skus s2 ON s2.company_id = q.company_id AND s2.brand_norm = q.brand_norm AND s2.code_norm = q.ref_norm
+            LEFT JOIN LATERAL (${stockTotals(warehouseId, sql`s2.id`)}) t ON true
+            WHERE s.id = ${skuId}`,
+      );
+      const free = Number(totals.available);
+      const availability = free <= 0 ? 'SEM_STOCK' : s.minQty !== null && free <= Number(s.minQty) ? 'STOCK_BAIXO' : 'EM_STOCK';
+      return { ...totals, minQty: s.minQty, availability, lastEntry, lastExit, warehouses, equivalents };
+    });
+  }
 
   /** Lists non-empty positions of a warehouse (optionally for one SKU) with holder paths. */
   async positions(actor: Actor, warehouseId: string, skuId?: string) {
@@ -314,6 +395,30 @@ export class StockService {
       };
     });
   }
+}
+
+/**
+ * Stock totals of one article in a warehouse (one row, zeros when none): on hand, by status,
+ * reserved, and `available` = free quantity in allocatable locations (as in the stock summary).
+ */
+function stockTotals(warehouseId: string, skuId: ReturnType<typeof sql>) {
+  return sql`SELECT coalesce(sum(p.qty_on_hand), 0)::text AS "onHand",
+      coalesce(sum(p.qty_on_hand) FILTER (WHERE p.stock_status = 'RECEIVED'), 0)::text AS received,
+      coalesce(sum(p.qty_on_hand) FILTER (WHERE p.stock_status = 'INSPECTION'), 0)::text AS inspection,
+      coalesce(sum(p.qty_on_hand) FILTER (WHERE p.stock_status = 'QUARANTINE'), 0)::text AS quarantine,
+      coalesce(sum(p.qty_on_hand) FILTER (WHERE p.stock_status = 'DAMAGED'), 0)::text AS damaged,
+      coalesce(sum(p.qty_on_hand) FILTER (WHERE p.stock_status = 'PICKED'), 0)::text AS picked,
+      coalesce(sum(p.qty_reserved), 0)::text AS reserved,
+      coalesce(sum(p.qty_on_hand - p.qty_reserved) FILTER (
+        WHERE p.stock_status = 'AVAILABLE' AND coalesce(n.kind, cn.kind) IN (${sql.join(
+          ALLOCATABLE_NODE_KINDS.map((k) => sql`${k}`),
+          sql`, `,
+        )})), 0) AS available
+    FROM stock_positions p
+    LEFT JOIN storage_nodes n ON n.id = p.holder_node_id
+    LEFT JOIN containers c ON c.id = p.holder_container_id
+    LEFT JOIN storage_nodes cn ON cn.id = c.current_node_id
+    WHERE p.warehouse_id = ${warehouseId} AND p.sku_id = ${skuId}`;
 }
 
 /** Shared summary query (also used by reports). */

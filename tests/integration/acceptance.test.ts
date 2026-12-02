@@ -184,6 +184,10 @@ describe('Acceptance: autonomous WMS end-to-end (real Postgres)', () => {
     const sum = await summaryFor(portoStaff, porto);
     expect(sum?.onHand).toBe('16.000');
     expect(sum?.reserved).toBe('0.000');
+    // Product window: the last exit is the second dispatch (6 units).
+    const win = ok(await portoStaff.get(`/api/wms/w/${porto}/stock/articles/${sku}`));
+    expect(win.lastExit).toMatchObject({ type: 'DISPATCH', qty: '-6.000' });
+    expect(win.onHand).toBe('16.000');
     const note = ok(await portoStaff.get(`/api/wms/w/${porto}/outbound/${outId}/dispatch-note`));
     expect(note.disclaimer).toMatch(/NÃO é um documento de transporte/);
   });
