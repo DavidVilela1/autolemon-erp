@@ -5,25 +5,25 @@ YAML-validated; never executed** (no GitHub repository/runner was connected — 
 
 ## 1. Default-deny pipeline
 
-| Job / step                                | Command                                                                                                | Blocks merge on        | Evidence output            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------- | -------------------------- |
-| Clean install                             | `pnpm install --frozen-lockfile`                                                                       | lockfile drift         | log                        |
-| Format                                    | `pnpm format:check`                                                                                    | any diff               | log                        |
-| Lint + documentation gate                 | `pnpm lint` (ESLint security rules + `scripts/check-file-headers.mjs`)                                 | any error/warning      | log                        |
-| Types                                     | `pnpm typecheck` (strict, all workspaces + scripts)                                                    | any error              | log                        |
-| API compatibility                         | `pnpm api:check` (generated OpenAPI must equal committed)                                              | drift                  | log                        |
-| Unit + property                           | `pnpm test:unit`                                                                                       | failure                | log                        |
-| Migrations                                | `pnpm db:migrate` twice on empty DB (idempotent, checksum verified)                                    | failure                | log                        |
-| Integration (real Postgres, ephemeral DB) | `pnpm test:integration`                                                                                | failure                | log                        |
-| Security negative tests                   | `pnpm test:security`                                                                                   | failure                | log                        |
-| Browser E2E + axe                         | `pnpm test:e2e`                                                                                        | failure                | Playwright report artifact |
-| Local scanners                            | `pnpm security:scan` (secrets, SAST-lite, raw SQL gate, dependency audit policy below, SBOM, licenses) | any FAIL               | `artifacts/sbom.cdx.json`  |
-| Build                                     | `pnpm build`                                                                                           | failure                | —                          |
-| CodeQL                                    | `security-extended`                                                                                    | alerts per repo policy | Security tab               |
-| gitleaks                                  | full history                                                                                           | any finding            | log                        |
-| Trivy fs/IaC/secret                       | HIGH/CRITICAL                                                                                          | finding                | log                        |
-| Container build + Trivy image             | HIGH/CRITICAL                                                                                          | finding                | log                        |
-| Scheduled (weekly)                        | same as above incl. property tests and advisories                                                      | failure                | log                        |
+| Job / step                                                              | Command                                                                                                | Blocks merge on        | Evidence output            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------- | -------------------------- |
+| Clean install                                                           | `pnpm install --frozen-lockfile`                                                                       | lockfile drift         | log                        |
+| Format                                                                  | `pnpm format:check`                                                                                    | any diff               | log                        |
+| Lint + documentation gate                                               | `pnpm lint` (ESLint security rules + `scripts/check-file-headers.mjs`)                                 | any error/warning      | log                        |
+| Types                                                                   | `pnpm typecheck` (strict, all workspaces + scripts)                                                    | any error              | log                        |
+| API compatibility                                                       | `pnpm api:check` (generated OpenAPI must equal committed)                                              | drift                  | log                        |
+| Unit + property                                                         | `pnpm test:unit`                                                                                       | failure                | log                        |
+| Migrations                                                              | `pnpm db:migrate` twice on empty DB (idempotent, checksum verified)                                    | failure                | log                        |
+| Integration (real Postgres, ephemeral DB)                               | `pnpm test:integration`                                                                                | failure                | log                        |
+| Security negative tests                                                 | `pnpm test:security`                                                                                   | failure                | log                        |
+| Browser E2E + axe                                                       | `pnpm test:e2e`                                                                                        | failure                | Playwright report artifact |
+| Local scanners                                                          | `pnpm security:scan` (secrets, SAST-lite, raw SQL gate, dependency audit policy below, SBOM, licenses) | any FAIL               | `artifacts/sbom.cdx.json`  |
+| Build                                                                   | `pnpm build`                                                                                           | failure                | —                          |
+| CodeQL                                                                  | `security-extended`                                                                                    | alerts per repo policy | Security tab               |
+| gitleaks                                                                | full history                                                                                           | any finding            | log                        |
+| Trivy fs/IaC/secret                                                     | HIGH/CRITICAL                                                                                          | finding                | log                        |
+| Container build (runtime applies Debian security updates) + Trivy image | HIGH/CRITICAL                                                                                          | finding                | log                        |
+| Scheduled (weekly)                                                      | same as above incl. property tests and advisories                                                      | failure                | log                        |
 
 Not yet automated (manual/staging gates, mandatory before release): DAST (OWASP ZAP), full
 warehouse lifecycle acceptance on staging, failover/restore smoke on staging, rollback smoke,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.15",
+  "version": "0.6.16",
   "updatedAt": "2026-11-16",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [

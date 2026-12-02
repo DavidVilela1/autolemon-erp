@@ -2,6 +2,22 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.16-WMS] — 2026-12-02
+
+Fix for the owner's CI run of v0.6.15: the `container` job's Trivy image scan failed. Gate state
+stays **`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1). No application code, no
+migration.
+
+### Fixed
+
+- **Base-image OS packages with published fixes.** Trivy found 6 HIGH findings in Debian 12.15
+  packages of `node:22-bookworm-slim`, all fixed in Debian security updates the base tag had not
+  picked up yet: CVE-2025-6020 (linux-pam: `libpam-modules`, `libpam-modules-bin`,
+  `libpam-runtime`, `libpam0g` → 1.5.2-6+deb12u3), CVE-2026-124851 (`libzstd1` →
+  1.5.4+dfsg2-5+deb12u1), CVE-2026-85091 (`zlib1g` → 1:1.2.13.dfsg-1+deb12u1). The runtime stage
+  now runs `apt-get update && apt-get upgrade -y` (lists removed afterwards) in the same layer
+  that removes npm/corepack. All application npm packages in the image were clean.
+
 ## [0.6.15-WMS] — 2026-12-02
 
 Continuation (gate S-05, code part). Gate state stays **`WMS_IN_PROGRESS`** (PASS 20 · FAIL 3 ·

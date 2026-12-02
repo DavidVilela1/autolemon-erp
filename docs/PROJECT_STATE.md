@@ -1,8 +1,8 @@
-# Project state — AutoLemon ERP v0.6.15-WMS
+# Project state — AutoLemon ERP v0.6.16-WMS
 
 Owning module: repository. Last updated: 2026-11-16 (Europe/Lisbon). Archive:
-`AutoLemon-ERP-v0.6.15-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
-`AutoLemon-ERP-v0.6.15-WMS.zip.sha256` (a file cannot contain its own hash).
+`AutoLemon-ERP-v0.6.16-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
+`AutoLemon-ERP-v0.6.16-WMS.zip.sha256` (a file cannot contain its own hash).
 
 ## 1. Summary
 
@@ -11,6 +11,11 @@ Development Priority Update (WMS first), **Reusable Continuation Prompt v0.6** a
 Production Readiness Gate v0.6**. WMS release gate state: **`WMS_IN_PROGRESS`**
 (`docs/WMS_RELEASE_GATE.md`: PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1). **Not production-ready.**
 No other ERP business module has been started.
+
+v0.6.16 (2026-12-02, owner CI report): the CI Trivy image scan failed on 6 HIGH findings in the
+base image's Debian packages (linux-pam, zstd, zlib), all with Debian security fixes; the runtime
+image now applies Debian security updates at build time. No application change. Not verifiable in
+this workspace (no Docker); confirmed by the next CI run.
 
 v0.6.15 (2026-12-02, continuation, S-05 code part): the daily signed audit-digest job
 (`pnpm audit:digest run`: create, re-verify every stored digest, record the run) and security
@@ -202,10 +207,10 @@ production control.
 
 ## 5. Clean-room verification from the ZIP
 
-Run 2026-12-02 on the v0.6.15 archive: copied only the ZIP + `.sha256` into an empty directory
-**whose path contains a space** (`/tmp/cr 21`) and followed `README-LOCAL-TESTING.md` "Without
-Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database; Playwright via
-`PLAYWRIGHT_CHROME_PATH`). Linux only.
+Run 2026-12-02 on the v0.6.16 archive: copied only the ZIP + `.sha256` into an empty directory
+**whose path contains a space** (`/tmp/cr 22`) and followed `README-LOCAL-TESTING.md` "Without
+Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database). Linux only; the Docker
+image build and Trivy image scan run only in CI (no Docker in this workspace).
 
 | Step                                                        | Result                                                                                                |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -214,12 +219,9 @@ Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database; Playwright 
 | `pnpm install --frozen-lockfile`                            | OK (Node 22.23.4, pnpm 12.18.0)                                                                       |
 | `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 12 migrations applied (0001…0012); seed OK                                                            |
 | `pnpm test:all` (format, lint, typecheck, OpenAPI, gate…)   | **exit 0** — unit 55, integration 59, security 121, e2e 2; no API/Vite process left afterwards        |
-| `pnpm security:scan` without / with `GITLEAKS_BIN`          | exit 0 / exit 0                                                                                       |
-| `pnpm test:load` (smoke)                                    | PASSED — 178 req/s                                                                                    |
-| `pnpm restore:smoke`                                        | PASSED (2.3 s)                                                                                        |
+| `pnpm security:scan` (as the CI verify job)                 | exit 0                                                                                                |
+| `pnpm restore:smoke`                                        | PASSED (2.2 s)                                                                                        |
 | `pnpm build`                                                | exit 0                                                                                                |
-| `pnpm audit:digest keygen` + `run` (paths with spaces)      | OK — digest written, 1 re-verified, 0 problems                                                        |
-| `pnpm dev`                                                  | web :5173 → 200; `/api/health` → 200; `/api/auth/session` without cookie → 401                        |
 
 The final archive differs from the clean-room archive only in this section.
 

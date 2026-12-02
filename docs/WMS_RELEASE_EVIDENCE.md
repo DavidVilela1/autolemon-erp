@@ -1,4 +1,4 @@
-# WMS release evidence — v0.6.15
+# WMS release evidence — v0.6.16
 
 Owning module: release management. Companion of `docs/WMS_RELEASE_GATE.md` (criteria and
 status, generated from `docs/WMS_RELEASE_STATUS.json`). This file records **how** each piece of
@@ -92,6 +92,7 @@ Reported by the owner (console output pasted into the session; not re-run by the
 | 2026-11-17 | v0.6.12 | `pnpm test:all`, commit, push, GitHub Actions | Owner reported the suite passed (no output pasted), committed v0.6.9–v0.6.12 together and pushed; owner reported the CI run green (job list not pasted)                                                                                                     |
 | 2026-11-18 | v0.6.13 | GitHub Actions `pnpm security:scan`           | **FAIL**: `pnpm audit` 1 high (GHSA-fc5q-39xc-vjpf, picomatch, dev-only, published after v0.6.13 was verified) + 1 moderate; gitleaks not installed in that job (WARN, full-history gitleaks runs separately) → audit policy and exception added in v0.6.14 |
 | 2026-11-18 | v0.6.14 | `pnpm test:all`, `pnpm security:scan`         | Owner reported both passed (no output pasted)                                                                                                                                                                                                               |
+| 2026-12-02 | v0.6.15 | GitHub Actions `container` (Trivy image scan) | **FAIL**: 6 HIGH, all Debian 12.15 base-image packages with published fixes (CVE-2025-6020 linux-pam ×4, CVE-2026-124851 libzstd1, CVE-2026-85091 zlib1g); every npm package in the image clean → runtime stage applies Debian security updates in v0.6.16  |
 
 The e2e failure was in the test tooling, not the product: `scripts/with-test-db.mjs` ran Node's own
 path through the Windows shell unquoted. All repository scripts now spawn through `shellSafe`

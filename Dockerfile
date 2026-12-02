@@ -20,9 +20,14 @@ RUN pnpm --filter @autolemon/contracts build && pnpm --filter @autolemon/api bui
 
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production
+# Apply Debian security updates published after the base image was built (the floating
+# node:22-bookworm-slim tag lags them; the CI Trivy image scan fails on fixed HIGH/CRITICAL).
 # The runtime only needs `node`. Remove the npm/corepack CLIs bundled in the base image: they
 # are never used at runtime and carry their own dependency CVEs (pacote, sigstore, brace-expansion…).
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
