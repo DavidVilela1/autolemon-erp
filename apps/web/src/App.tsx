@@ -205,11 +205,11 @@ export function App() {
       <a href="#main" className="sr-only focus:not-sr-only">
         Saltar para o conteúdo
       </a>
-      <aside className="on-dark no-print sticky top-0 flex h-screen w-[260px] shrink-0 flex-col bg-ink text-white">
-        <div className="px-8 pt-7 pb-6">
+      <aside className="on-dark no-print sticky top-0 flex h-screen w-[232px] shrink-0 flex-col bg-ink text-white">
+        <div className="px-6 pt-6 pb-5">
           <Logo />
         </div>
-        <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-[15px] pb-4">
+        <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           {NAV_GROUPS.map((g) => {
             const items = visible.filter((r) => r.group === g);
             return (
@@ -224,13 +224,13 @@ export function App() {
                         <a
                           href={`#${r.path}`}
                           aria-current={route?.path === r.path ? 'page' : undefined}
-                          className={`group flex items-center gap-3 rounded-md px-3 py-1.5 text-[15px] ${route?.path === r.path ? 'bg-lemon font-semibold text-ink shadow-[0_0_24px_-6px_var(--color-lemon)]' : 'text-white/85 hover:translate-x-0.5 hover:bg-white/10 hover:text-white'}`}
+                          className={`group flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[13.5px] ${route?.path === r.path ? 'bg-lemon font-semibold text-ink shadow-[0_0_24px_-6px_var(--color-lemon)]' : 'text-white/85 hover:translate-x-0.5 hover:bg-white/10 hover:text-white'}`}
                         >
                           <r.icon
                             aria-hidden="true"
-                            size={17}
+                            size={15}
                             strokeWidth={route?.path === r.path ? 2.4 : 1.8}
-                            className={route?.path === r.path ? '' : 'text-white/60 transition-colors group-hover:text-lemon'}
+                            className={`shrink-0 transition-[color,rotate,scale] duration-200 ${route?.path === r.path ? '' : 'text-white/60 group-hover:-rotate-6 group-hover:scale-115 group-hover:text-lemon'}`}
                           />
                           {r.label}
                         </a>
@@ -242,7 +242,7 @@ export function App() {
             );
           })}
         </nav>
-        <div className="space-y-3 border-t border-white/20 px-[15px] py-4 text-sm">
+        <div className="space-y-3 border-t border-white/20 px-3 py-4 text-sm">
           {isAdmin ? (
             <label className="flex flex-col gap-1 px-1">
               <span className="text-xs text-white/60">Armazém ativo</span>
@@ -277,18 +277,18 @@ export function App() {
                 A minha conta
               </a>
               <button
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/30 px-2.5 py-1 hover:border-lemon hover:text-lemon"
+                className="group inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/30 px-2.5 py-1 hover:border-lemon hover:text-lemon"
                 onClick={() => void logout()}
               >
-                <LogOut aria-hidden="true" size={14} />
+                <LogOut aria-hidden="true" size={14} className="transition-transform duration-200 group-hover:-translate-x-0.5" />
                 Sair
               </button>
             </div>
           </div>
         </div>
       </aside>
-      <main id="main" className="min-w-0 flex-1 px-12 py-10">
-        <p className="no-print mb-6 font-mono text-base text-ink-soft">
+      <main id="main" className="min-w-0 flex-1 px-10 py-8">
+        <p className="no-print mb-4 font-mono text-xs text-ink-soft">
           AUTOLEMON ERP&nbsp;&nbsp;/&nbsp;&nbsp;ARMAZÉM&nbsp;&nbsp;/&nbsp;&nbsp;{route?.label.toUpperCase()}
         </p>
         <div key={route?.path} className="animate-rise">

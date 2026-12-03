@@ -62,7 +62,14 @@ border, shadow and a 1 px lift in 150–200 ms. `prefers-reduced-motion: reduce`
 animation and transition off. Overlays are rendered in a portal so animated ancestors cannot
 become their containing block.
 
-**Layout**: 260 px ink sidebar (logo, "ERP · ARMAZÉM", sections with icons, active item filled
+**v0.6.23**: base 14 px; titles 36 px; sidebar 232 px with a 128 px logo. Dropdowns use the
+customizable select (`appearance: base-select`, Chrome/Edge 135+) — styled list, animated
+chevron, lemon selected option — and fall back to the native list elsewhere; they stay native
+`<select>` elements. Hover motion classes in `styles.css`: `link-grow` (underline draws in),
+`row-link` (ink edge on clickable rows), `avail-dot` (grows on row hover), `btn-shine` (primary
+buttons). Scroll bars use the standard `scrollbar-width: thin` / `scrollbar-color`.
+
+**Layout** (sizes as of v0.6.22): 260 px ink sidebar (logo, "ERP · ARMAZÉM", sections with icons, active item filled
 lemon with a soft glow, warehouse and user at the bottom; sticky, menu scrolls), content with the
 breadcrumb `AUTOLEMON ERP / ARMAZÉM / <SCREEN>`. Sign-in: split screen, dark brand side with a
 dotted lemon grid.

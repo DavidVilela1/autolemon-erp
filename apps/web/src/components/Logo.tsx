@@ -8,7 +8,7 @@
 export function Logo() {
   return (
     <div>
-      <svg width="170" height="114" viewBox="0 0 200 134" role="img" aria-label="AutoLemon">
+      <svg width="128" height="86" viewBox="0 0 200 134" role="img" aria-label="AutoLemon">
         <g transform="translate(0 0) scale(0.35714285714285715)" fill="var(--color-lemon)">
           <path
             d="M0 62L66 0H73V108L9 147L0 141Z M85 0H92L158 62V141L149 147L85 108Z M11 158L79 118L147 158V163L89 224H69L11 163Z"
@@ -77,7 +77,7 @@ export function Logo() {
           </g>
         </g>
       </svg>
-      <span className="mt-2 block font-mono text-base text-lemon">ERP · ARMAZÉM</span>
+      <span className="mt-1.5 block font-mono text-xs text-lemon">ERP · ARMAZÉM</span>
     </div>
   );
 }

@@ -16,7 +16,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
       <aside className="on-dark relative hidden flex-col justify-between overflow-hidden bg-ink bg-[radial-gradient(rgba(233,255,54,0.12)_1px,transparent_1px)] [background-size:22px_22px] p-12 text-white lg:flex">
         <Logo />
         <div className="animate-rise">
-          <p className="max-w-sm text-4xl leading-tight font-semibold tracking-tight">Stock, receção e expedição num só lugar.</p>
+          <p className="max-w-sm text-3xl leading-tight font-semibold tracking-tight">Stock, receção e expedição num só lugar.</p>
           <p className="mt-4 max-w-sm text-white/70">Peças auto, referências e equivalências, em todos os armazéns.</p>
         </div>
         <p className="font-mono text-xs text-white/60">AUTOLEMON ERP / ARMAZÉM</p>

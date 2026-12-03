@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5199',
     locale: 'pt-PT',
     timezoneId: 'Europe/Lisbon',
+    // Accessibility checks must see the settled screen, not a 150–600 ms colour/opacity transition
+    // (axe can sample mid-fade on a fast machine). This also exercises the reduced-motion path.
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     launchOptions: process.env.PLAYWRIGHT_CHROME_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } : {},

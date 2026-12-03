@@ -75,6 +75,123 @@ textarea:focus-visible {
   outline-offset: 0;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-lemon) 75%, transparent);
 }
+/* Dropdowns: Chrome/Edge 135+ render a styled, animated list (customizable select); other
+   browsers keep their native list with the same closed look. Still a real <select>. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    cursor: pointer;
+  }
+  select::picker-icon {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin: 0 2px 3px 0;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    rotate: 45deg;
+    transition:
+      rotate 0.25s var(--ease-out-quint),
+      translate 0.25s var(--ease-out-quint);
+  }
+  select:open::picker-icon {
+    rotate: 225deg;
+    translate: 0 3px;
+  }
+  ::picker(select) {
+    margin-top: 6px;
+    padding: 4px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: 0 16px 40px -12px rgba(16, 18, 24, 0.35);
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity 0.18s ease,
+      translate 0.22s var(--ease-out-quint),
+      display 0.22s allow-discrete,
+      overlay 0.22s allow-discrete;
+  }
+  ::picker(select):not(:popover-open) {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+  @starting-style {
+    ::picker(select):popover-open {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+  option {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    transition:
+      background-color 0.12s ease,
+      padding-left 0.18s var(--ease-out-quint);
+  }
+  option:hover,
+  option:focus-visible {
+    background: var(--color-paper);
+    padding-left: 1.1rem;
+    outline: none;
+  }
+  option:checked {
+    background: var(--color-lemon);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  option::checkmark {
+    display: none;
+  }
+}
+
+/* Hover motion. */
+.link-grow {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+  transition: background-size 0.3s var(--ease-out-quint);
+}
+.link-grow:hover,
+.row-link:hover .link-grow {
+  background-size: 100% 1.5px;
+}
+.row-link > td:first-child {
+  transition: box-shadow 0.2s var(--ease-out-quint);
+}
+.row-link:hover > td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-ink);
+}
+.avail-dot {
+  transition: transform 0.25s var(--ease-out-quint);
+}
+.row-link:hover .avail-dot {
+  transform: scale(1.45);
+}
+/* Primary buttons: a lemon sheen sweeps across on hover. */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(233, 255, 54, 0.35) 50%, transparent 70%);
+  translate: -120% 0;
+  transition: translate 0.7s var(--ease-out-quint);
+  pointer-events: none;
+}
+.btn-shine:hover::after {
+  translate: 120% 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -89,7 +206,21 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 14px;
+  /* Thin, quiet scrollbars (standard properties: Chrome 121+, Firefox, Safari 18.2+). */
+  scrollbar-width: thin;
+  scrollbar-color: #c3c6c3 transparent;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c3c6c3 transparent;
+}
+*:hover {
+  scrollbar-color: #8d928f transparent;
+}
+.on-dark,
+.on-dark * {
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
 /* Visible, consistent keyboard focus everywhere (WCAG 2.4.7 / 2.4.11); lemon on the dark sidebar. */

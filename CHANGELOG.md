@@ -2,6 +2,25 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.23-WMS] — 2026-12-03
+
+Owner requests: more hover motion, styled dropdowns and scroll bars, smaller logo and an overall
+smaller, cleaner scale. Visual only. Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Changed
+
+- **Dropdowns**: on Chrome/Edge 135+ every `<select>` opens a styled list (rounded, shadowed,
+  slides in; hovered option shifts right; the chosen one is lemon) and its chevron turns as it
+  opens. Other browsers keep their native list with the same closed look. Still real `<select>`
+  elements, so keyboard, screen readers and tests work as before.
+- **Hover motion**: clickable rows get an ink edge, their reference underline draws in and the
+  availability dot grows; primary buttons get a lemon sheen; menu icons tilt and grow; the search
+  icon grows on focus; "Sair" nudges its icon. Reduced motion still turns all of it off.
+- **Scroll bars**: thin and quiet (light grey on light screens, faint white on the menu).
+- **Scale**: base text 14 px (was 15), page titles 36 px, search bar 48 px, key figures 36 px;
+  sidebar 232 px with a smaller logo and "ERP · ARMAZÉM"; compact menu — all sections now fit on
+  a 900 px-high screen.
+
 ## [0.6.22-WMS] — 2026-12-03
 
 Owner request: "more modern and fluid, icons, modern fonts, hover animations — modern and
@@ -23,6 +42,9 @@ techy". Visual only — no API, data or migration change. Gate state stays **`WM
   dotted lemon grid on the dark side.
 - Fixed: the product window is now rendered at page level, so animated screens cannot offset it;
   list/detail screens no longer overflow to the right.
+
+- E2E runs with `reducedMotion: 'reduce'`, so the axe accessibility checks see the settled
+  screen instead of sampling a fade-in (a fast machine flagged colour contrast mid-animation).
 
 ### Dependencies
 

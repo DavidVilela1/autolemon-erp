@@ -26,7 +26,7 @@ export function Page({
     <section aria-labelledby="page-title" className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-3xl">
-          <h1 id="page-title" className="text-5xl font-bold tracking-[-0.03em] uppercase">
+          <h1 id="page-title" className="text-4xl font-bold tracking-[-0.03em] uppercase">
             {title}
           </h1>
           <p className="mt-2 text-ink-soft">{purpose}</p>
@@ -76,10 +76,11 @@ export function Button({
   small?: boolean;
 }) {
   const v = {
-    primary: 'bg-teal text-white border-teal hover:bg-teal-dark hover:shadow-[0_4px_14px_-4px_rgba(16,18,24,0.5)] hover:-translate-y-px',
+    primary:
+      'btn-shine bg-teal text-white border-teal hover:bg-teal-dark hover:shadow-[0_4px_14px_-4px_rgba(16,18,24,0.5)] hover:-translate-y-px',
     secondary: 'bg-surface text-ink border-line hover:border-ink hover:-translate-y-px hover:shadow-sm',
     danger: 'bg-danger text-white border-danger hover:opacity-90 hover:-translate-y-px',
-    ghost: 'bg-transparent text-teal border-transparent hover:underline underline-offset-4',
+    ghost: 'link-grow bg-transparent text-teal border-transparent',
   }[variant];
   return (
     <button
@@ -301,7 +302,7 @@ export function Table<T>({
           {rows.map((r) => (
             <tr
               key={rowKey(r)}
-              className={`border-b border-line last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-surface' : 'hover:bg-paper'}`}
+              className={`border-b border-line last:border-0 ${onRowClick ? 'row-link cursor-pointer hover:bg-surface' : 'hover:bg-paper'}`}
               onClick={onRowClick && (() => onRowClick(r))}
             >
               {cols.map((c) => (
