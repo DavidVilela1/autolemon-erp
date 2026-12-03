@@ -3,86 +3,53 @@
 Owning module: web. Goal: a calm, legible, keyboard- and scanner-first tool for busy auto-parts
 counters and warehouses — not a decorative SaaS dashboard.
 
-## 1. Colour tokens (`apps/web/src/styles.css`)
+## 1. Direction (v0.6.24 makeover)
 
-v0.6.20 follows the owner's interface template (`product-interface-example.svg`, 2026-12-02).
-Token names are kept from v0.6 so screens did not need rewriting: **"teal" is now the action
-colour (ink)**, not a teal hue.
+Owner's choice (2026-12-03): **the clean SaaS standard** — Linear / Stripe Dashboard craft level
+— in the AutoLemon brand. Binding: the logo and the lemon `#E9FF36` / black `#101218` colours
+(`apps/web/PRODUCT.md`). Everything reads as a working product first: cool neutral ground, white
+surfaces with hairline borders and layered soft shadows, ink for actions, **lemon only for
+"current"** (active screen dot and icon, text selection, focus halo, chosen dropdown option).
+`apps/web/DESIGN.md` is the compact rulebook; this file keeps the measured values.
 
-| Token                        | Hex                         | Use                                                                           |
-| ---------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
-| paper                        | #F8F7F2                     | app background                                                                |
-| surface                      | #FFFFFF                     | panels, search bar, inputs, dialogs                                           |
-| ink                          | #101218                     | text, sidebar, table headers, title rule                                      |
-| ink-soft                     | #5A606A                     | secondary text, breadcrumb                                                    |
-| line                         | #D5D8D5                     | row dividers, panel borders (decorative)                                      |
-| line-strong                  | #6B7774                     | input/select borders (component boundary)                                     |
-| teal / teal-dark / teal-soft | #101218 / #2C313B / #ECEBE4 | primary buttons, links, focus ring on light surfaces                          |
-| lemon / lemon-soft           | #E9FF36 / #F4FFB0           | logo mark, "ERP", active nav item, focus ring on dark; warn pill / scan field |
-| danger / danger-soft         | #A3271F / #FBE9E7           | errors, destructive actions                                                   |
-| ok / ok-soft                 | #1F6B3A / #E4F2E8           | confirmed results                                                             |
+## 2. Tokens (`apps/web/src/styles.css`)
 
-### Measured contrast (WCAG 2.x relative luminance)
+Token names are kept from v0.6 so screens did not need rewriting: "teal" is the action colour
+(ink), not a teal hue.
 
-| Pair                                          | Ratio           | Requirement                               |
-| --------------------------------------------- | --------------- | ----------------------------------------- |
-| ink on paper / surface                        | 17.45 / 18.72:1 | ≥ 4.5 ✔                                   |
-| ink-soft on paper / surface                   | 5.90 / 6.33:1   | ≥ 4.5 ✔                                   |
-| white on ink (sidebar, table header, buttons) | 18.72:1         | ≥ 4.5 ✔                                   |
-| white 80 % on ink (sidebar labels)            | 12.15:1         | ≥ 4.5 ✔                                   |
-| ink on lemon (active nav)                     | 16.78:1         | ≥ 4.5 ✔                                   |
-| lemon on ink ("ERP", focus ring on sidebar)   | 16.78:1         | ≥ 3 (1.4.11) ✔                            |
-| ink on lemon-soft (warn pill, scan field)     | 17.63:1         | ≥ 4.5 ✔                                   |
-| white on teal-dark (button hover)             | 13.05:1         | ≥ 4.5 ✔                                   |
-| danger on danger-soft                         | 6.25:1          | ≥ 4.5 ✔                                   |
-| ok on ok-soft                                 | 5.64:1          | ≥ 4.5 ✔                                   |
-| line-strong on surface (input borders)        | 4.65:1          | ≥ 3 (1.4.11) ✔                            |
-| line on surface (dividers)                    | 1.44:1          | decorative only, not a component boundary |
-| lemon on paper                                | 1.04:1          | never used on light backgrounds           |
+| Token                        | Hex                         | Use                                                     |
+| ---------------------------- | --------------------------- | ------------------------------------------------------- |
+| paper                        | #F6F7F8                     | app background                                          |
+| surface / subtle             | #FFFFFF / #F9FAFB           | panels, inputs, dialogs / table headers, hovered rows   |
+| ink / ink-soft               | #101218 / #5B636E           | text, sidebar, primary buttons / secondary text, labels |
+| line / line-strong           | #E4E7EB / #8B929C           | hairlines, dividers / control borders                   |
+| teal / teal-dark / teal-soft | #101218 / #2A2F38 / #F1F2F4 | primary action, its hover, neutral tint                 |
+| lemon / lemon-soft           | #E9FF36 / #F6FFC7           | "current" markers, selection, focus halo / scan field   |
+| danger / danger-soft         | #B42318 / #FEF3F2           | errors, destructive actions                             |
+| ok / ok-soft                 | #067647 / #ECFDF3           | confirmed results                                       |
 
-Automated axe-core (WCAG 2.0/2.1/2.2 A+AA rules) checks pass on the login and stock screens
-(e2e). Exceptions/unknowns: other screens are not yet axe-scanned (T-10); colour is never the only
-carrier of status (pills always include text).
+Measured contrast (WCAG 2.x): ink on paper 17.45:1; ink-soft on paper / surface / subtle 5.67 /
+6.08 / 5.82:1; white 55 % / 70 % on ink (sidebar labels / items) 6.17 / 9.43:1; danger on
+danger-soft 6.05:1; ok on ok-soft 5.40:1; ink on lemon-soft 17.87:1; line-strong on surface
+3.14:1 (control boundary, ≥ 3:1). Lemon is never used as text or a boundary on light grounds.
 
-## 2. Typography, shape, motion and layout
+**Type**: Geist / Geist Mono variable (self-hosted). Base 14 px / 1.5; page title 22 px semibold
+(−0.02 em); panel titles 14 px semibold; table headers 12 px medium on `subtle`; numbers
+`tabular-nums`; mono only for references, codes and keyboard hints. **Shape**: radii 3 / 5 / 7 /
+10 / 14 px; controls 36 px high (small 28 px), search 44 px, scan field 44 px. **Shadows**:
+`--shadow-xs`, `--shadow-card`, `--shadow-pop` (two layers, ink-tinted).
 
-**v0.6.22 (owner: "modern and techy").** Geist Variable for text and Geist Mono Variable for
-references, codes and the breadcrumb, self-hosted from `@fontsource-variable/*` (no third-party
-requests; CSP `font-src 'self'`). Base 15 px; page title 48 px bold upper case with a 6 px ink
-rule (slanted end) that draws in; tables 14 px with tabular numerals right-aligned (`.num`) and an
-ink header row. Radii: 3 / 6 / 8 / 12 / 16 px (`xs`…`xl`): inputs, buttons and tables 6–8 px,
-panels 12 px, the product window 16 px; pills fully round.
+**Motion** (150–300 ms, ease-out-quint, all off under reduced motion): screens and notices rise
+4–6 px; the product window pops over a 3 px-blurred backdrop; dropdown lists slide in; buttons
+press (scale 0.98); clickable rows tint and their reference underline draws in; menu icons grow
+on hover. **Browser surfaces**: lemon text selection, ink caret, thin scroll bars, `theme-color`,
+`color-scheme: light`, `touch-action: manipulation`.
 
-**Icons**: Lucide (`lucide-react`), 1.8 px stroke (2.4 when active), always `aria-hidden` next to
-a text label — never icon-only controls.
-
-**Motion** (tokens in `styles.css`): `rise` (screens, panels; 280 ms, ease-out-quint), `pop`
-(dialogs, sign-in card), `fade` (backdrops), `draw` (title rule). Controls transition colour,
-border, shadow and a 1 px lift in 150–200 ms. `prefers-reduced-motion: reduce` turns every
-animation and transition off. Overlays are rendered in a portal so animated ancestors cannot
-become their containing block.
-
-**v0.6.23**: base 14 px; titles 36 px; sidebar 232 px with a 128 px logo. Dropdowns use the
-customizable select (`appearance: base-select`, Chrome/Edge 135+) — styled list, animated
-chevron, lemon selected option — and fall back to the native list elsewhere; they stay native
-`<select>` elements. Hover motion classes in `styles.css`: `link-grow` (underline draws in),
-`row-link` (ink edge on clickable rows), `avail-dot` (grows on row hover), `btn-shine` (primary
-buttons). Scroll bars use the standard `scrollbar-width: thin` / `scrollbar-color`.
-
-**Layout** (sizes as of v0.6.22): 260 px ink sidebar (logo, "ERP · ARMAZÉM", sections with icons, active item filled
-lemon with a soft glow, warehouse and user at the bottom; sticky, menu scrolls), content with the
-breadcrumb `AUTOLEMON ERP / ARMAZÉM / <SCREEN>`. Sign-in: split screen, dark brand side with a
-dotted lemon grid.
-
-### Patterns added in v0.6.21
-
-- Navigation sections (Stock, Operações, Análise, Configuração) as visual labels (`aria-hidden`)
-  with each list named by `aria-label`; white 60 % on ink for the labels (≥ 7:1).
-- Availability: a 10 px square marker (green / lemon with ink ring / red) **always followed by
-  the text** — colour never carries the meaning alone.
-- Product window: ink header with the reference in 30 px mono; one row of key figures in 48 px
-  bold; everything else in titled sections at body size. One bold element per view.
-- Document states are always shown in pt-PT (`docStatusLabel`), never as internal codes.
+**Layout**: 228 px ink sidebar (112 px logo, "ERP · ARMAZÉM", four labelled sections, active item
+= white 10 % tint + lemon icon and dot; warehouse switcher and user at the bottom). Content:
+breadcrumb (`nav` "Localização"), title, purpose and steps, a hairline, then the work. The Stock
+search has a `/` shortcut. The product window traps Tab, closes on Esc or a click outside, and
+returns focus to the row that opened it. The browser tab title follows the screen.
 
 ## 3. Components (`components/ui.tsx`)
 

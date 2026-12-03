@@ -7,7 +7,7 @@
  * @module web/pages
  */
 import { Boxes, Euro, Link2, MapPin, Package, Search, Warehouse, X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, fmtDate, fmtMoney, fmtQty } from '../api';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, Select, Table, useAction, useLoad } from '../components/ui';
@@ -106,6 +106,19 @@ export function StockPage() {
   const families = useLoad(loadFamilies, []);
   const fams = families.data ?? [];
   const [open, setOpen] = useState<string>();
+  const searchRef = useRef<HTMLInputElement>(null);
+  // "/" jumps to the search from anywhere on the screen (not while typing in another field).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <Page
       title="Stock"
@@ -118,16 +131,23 @@ export function StockPage() {
           <Search
             aria-hidden="true"
             size={19}
-            className="absolute top-1/2 left-4 -translate-y-1/2 text-ink-soft transition-[color,scale] duration-200 group-focus-within:scale-110 group-focus-within:text-ink"
+            className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-soft transition-[color,scale] duration-200 group-focus-within:scale-110 group-focus-within:text-ink"
           />
+          <kbd
+            aria-hidden="true"
+            className="absolute top-1/2 right-3 -translate-y-1/2 rounded border border-line bg-subtle px-1.5 font-mono text-[11px] text-ink-soft group-focus-within:opacity-0"
+          >
+            /
+          </kbd>
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={60}
             autoComplete="off"
-            placeholder="Pesquisar referência, descrição ou código de barras"
-            className="h-12 w-full rounded-lg border border-line bg-surface pr-4 pl-12 text-base shadow-[0_1px_2px_rgba(16,18,24,0.04)] placeholder:text-ink-soft hover:border-line-strong"
+            placeholder="Referência, descrição ou código de barras…"
+            ref={searchRef}
+            className="h-11 w-full rounded-lg border border-line-strong/70 bg-surface pr-12 pl-11 text-[15px] shadow-[var(--shadow-xs)] placeholder:text-ink-soft hover:border-line-strong"
           />
         </label>
         <div className="grid gap-2 md:grid-cols-3">
@@ -157,7 +177,7 @@ export function StockPage() {
           />
         </div>
         {articles.data && (
-          <p className="text-sm text-ink-soft" aria-live="polite">
+          <p className="text-[13px] text-ink-soft" aria-live="polite">
             {articles.data.length === 1 ? '1 artigo' : `${articles.data.length} artigos`}
             {articles.data.length >= 100 && ' — os primeiros 100; refine a pesquisa para ver outros'}
           </p>
@@ -165,28 +185,30 @@ export function StockPage() {
         {articles.loading && !articles.data ? (
           <Loading />
         ) : (
-          <Table<StockArticle>
-            rows={articles.data ?? []}
-            rowKey={(r) => r.id}
-            onRowClick={(r) => setOpen(r.id)}
-            empty="Nenhum artigo encontrado."
-            cols={[
-              {
-                h: 'Referência',
-                c: (r) => (
-                  <div>
-                    <button type="button" className="link-grow font-mono font-bold" onClick={() => setOpen(r.id)}>
-                      {r.code}
-                    </button>
-                    <div className="text-xs text-ink-soft">{r.brand}</div>
-                  </div>
-                ),
-              },
-              { h: 'Descrição', c: (r) => r.description },
-              { h: 'Stock', c: (r) => <span className="text-lg font-bold">{fmtQty(r.available)}</span>, num: true },
-              { h: 'Disponibilidade', c: (r) => <AvailabilityMark value={r.availability} /> },
-            ]}
-          />
+          <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--shadow-card)]">
+            <Table<StockArticle>
+              rows={articles.data ?? []}
+              rowKey={(r) => r.id}
+              onRowClick={(r) => setOpen(r.id)}
+              empty="Nenhum artigo encontrado."
+              cols={[
+                {
+                  h: 'Referência',
+                  c: (r) => (
+                    <div>
+                      <button type="button" className="link-grow font-mono font-bold" onClick={() => setOpen(r.id)}>
+                        {r.code}
+                      </button>
+                      <div className="text-xs text-ink-soft">{r.brand}</div>
+                    </div>
+                  ),
+                },
+                { h: 'Descrição', c: (r) => r.description },
+                { h: 'Stock', c: (r) => <span className="text-lg font-bold">{fmtQty(r.available)}</span>, num: true },
+                { h: 'Disponibilidade', c: (r) => <AvailabilityMark value={r.availability} /> },
+              ]}
+            />
+          </div>
         )}
         <ErrorNotice error={articles.error} />
       </div>
@@ -277,7 +299,29 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
   const s = stock.data;
   const reload = () => (stock.reload(), positions.reload());
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.focus(), []); // keyboard and screen-reader users land in the window
+  // Keyboard and screen-reader users land in the window, and return to what opened it on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    box.current?.focus();
+    return () => opener?.focus();
+  }, []);
+  /** Keeps Tab inside the window while it is open (WAI-ARIA modal dialog pattern). */
+  const trapTab = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') return onClose();
+    if (e.key !== 'Tab' || !box.current) return;
+    const items = [
+      ...box.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,summary,[tabindex="0"]'),
+    ];
+    const [first, last] = [items[0], items[items.length - 1]];
+    if (!first || !last) return;
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   const movement = (m: WarehouseStock['lastEntry']) =>
     m ? `${fmtDate(m.at)} · ${MOVEMENT_PT[m.type] ?? m.type} · ${fmtQty(m.qty.replace('-', ''))}` : '—';
   // Portal: the animated page wrapper (transform) would otherwise become the containing block of this fixed overlay.
@@ -286,27 +330,33 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-title"
-      className="fixed inset-0 z-40 flex animate-fade items-start justify-center overflow-y-auto bg-ink/45 p-4 backdrop-blur-sm"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      className="fixed inset-0 z-40 flex animate-fade items-start justify-center overflow-y-auto overscroll-contain bg-ink/40 p-4 backdrop-blur-[3px] sm:p-8"
+      onKeyDown={trapTab}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div ref={box} tabIndex={-1} className="w-full max-w-5xl animate-pop overflow-hidden rounded-xl bg-surface shadow-2xl outline-none">
-        <header className="on-dark flex items-start justify-between gap-4 bg-ink px-6 py-5 text-white">
+      <div
+        ref={box}
+        tabIndex={-1}
+        className="w-full max-w-5xl animate-pop overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-pop)] outline-none"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div className="min-w-0">
-            <h2 id="product-title" className="font-mono text-2xl font-semibold tracking-tight">
+            <h2 id="product-title" className="font-mono text-lg font-semibold tracking-tight" translate="no">
               {d?.code ?? '…'}
             </h2>
-            <p className="mt-1 text-white/80">
-              <span className="font-bold text-white">{d?.brand}</span>
-              {d && ` — ${d.description}`}
+            <p className="mt-0.5 truncate text-[13px] text-ink-soft">
+              <span className="font-medium text-ink">{d?.brand}</span>
+              {d && ` · ${d.description}`}
             </p>
           </div>
           <button
             type="button"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/30 px-3 py-1.5 hover:border-lemon hover:text-lemon"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2.5 text-[13px] text-ink-soft hover:border-line-strong hover:text-ink"
             onClick={onClose}
           >
-            <X aria-hidden="true" size={16} />
+            <X aria-hidden="true" size={15} />
             Fechar
+            <kbd className="ml-1 rounded border border-line px-1 font-mono text-[10px] text-ink-soft">Esc</kbd>
           </button>
         </header>
         {!d || !s ? (
@@ -315,36 +365,36 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
           </div>
         ) : (
           <div className="grid gap-6 p-6">
-            <div className="grid gap-4 border-b border-line pb-5 sm:grid-cols-3">
-              <div>
-                <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+            <div className="grid divide-y divide-line rounded-lg border border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="p-4">
+                <p className="flex items-center gap-1.5 text-[13px] text-ink-soft">
                   <MapPin aria-hidden="true" size={15} /> Disponível em {activeWh!.code}
                 </p>
-                <p className="text-4xl leading-tight font-bold">{fmtQty(s.available)}</p>
+                <p className="mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums">{fmtQty(s.available)}</p>
                 <AvailabilityMark value={s.availability} />
                 {s.minQty && <span className="ml-3 text-sm text-ink-soft">mínimo {fmtQty(s.minQty)}</span>}
               </div>
-              <div>
-                <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+              <div className="p-4">
+                <p className="flex items-center gap-1.5 text-[13px] text-ink-soft">
                   <Warehouse aria-hidden="true" size={15} /> Todos os armazéns
                 </p>
-                <p className="text-4xl leading-tight font-bold">
+                <p className="mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums">
                   {fmtQty(String(s.warehouses.reduce((t, w) => t + Number(w.available), 0)))}
                 </p>
                 <p className="text-sm text-ink-soft">livres em {s.warehouses.length} armazéns</p>
               </div>
               {admin && (
-                <div>
-                  <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+                <div className="p-4">
+                  <p className="flex items-center gap-1.5 text-[13px] text-ink-soft">
                     <Euro aria-hidden="true" size={15} /> Preço de venda c/ IVA
                   </p>
-                  <p className="text-4xl leading-tight font-bold">{fmtMoney(d.salePriceWithVat)}</p>
+                  <p className="mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums">{fmtMoney(d.salePriceWithVat)}</p>
                   <p className="text-sm text-ink-soft">{d.salePrice ? `${fmtMoney(d.salePrice)} s/ IVA` : 'Sem margem ou sem custo'}</p>
                 </div>
               )}
             </div>
             <section aria-label="Dados do artigo">
-              <h3 className="mb-2 flex items-center gap-2 font-semibold">
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                 <Package aria-hidden="true" size={17} /> Artigo
               </h3>
               <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
@@ -360,7 +410,7 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
             </section>
             {admin && (
               <section aria-label="Custos e preços">
-                <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                   <Euro aria-hidden="true" size={17} /> Custos e preços
                 </h3>
                 <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
@@ -373,7 +423,7 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
               </section>
             )}
             <section aria-label={`Stock em ${activeWh!.code}`}>
-              <h3 className="mb-2 flex items-center gap-2 font-semibold">
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                 <Boxes aria-hidden="true" size={17} /> Stock em {activeWh!.code}
               </h3>
               <dl className="mb-2 grid grid-cols-2 gap-3 text-sm md:grid-cols-6">
@@ -556,7 +606,7 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
             {a.message && <Notice kind="ok">{a.message}</Notice>}
             <div className="grid gap-4 lg:grid-cols-2">
               <section aria-label="Outros armazéns">
-                <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                   <Warehouse aria-hidden="true" size={17} /> Todos os armazéns
                 </h3>
                 <Table
@@ -570,7 +620,7 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
                 />
               </section>
               <section aria-label="Equivalências">
-                <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                   <Link2 aria-hidden="true" size={17} /> Equivalências
                 </h3>
                 <Table

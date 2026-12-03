@@ -11,6 +11,7 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   ChartColumn,
+  ChevronRight,
   ClipboardCheck,
   History,
   Layers,
@@ -177,6 +178,14 @@ function StepUpDialog() {
   );
 }
 
+/** Keeps the browser tab title on the current screen (history, bookmarks, screen readers). */
+function DocumentTitle({ label }: { label?: string }) {
+  useEffect(() => {
+    document.title = label ? `${label} · AutoLemon ERP` : 'AutoLemon ERP — Armazém';
+  }, [label]);
+  return null;
+}
+
 /** Root component. */
 export function App() {
   const path = useHashPath();
@@ -205,8 +214,8 @@ export function App() {
       <a href="#main" className="sr-only focus:not-sr-only">
         Saltar para o conteúdo
       </a>
-      <aside className="on-dark no-print sticky top-0 flex h-screen w-[232px] shrink-0 flex-col bg-ink text-white">
-        <div className="px-6 pt-6 pb-5">
+      <aside className="on-dark no-print sticky top-0 flex h-screen w-[228px] shrink-0 flex-col bg-ink text-white">
+        <div className="px-5 pt-5 pb-5">
           <Logo />
         </div>
         <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
@@ -215,7 +224,7 @@ export function App() {
             return (
               items.length > 0 && (
                 <div key={g} className="mb-4">
-                  <p aria-hidden="true" className="px-4 pb-1 text-xs text-white/60">
+                  <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-medium text-white/55">
                     {g}
                   </p>
                   <ul aria-label={g}>
@@ -224,15 +233,16 @@ export function App() {
                         <a
                           href={`#${r.path}`}
                           aria-current={route?.path === r.path ? 'page' : undefined}
-                          className={`group flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[13.5px] ${route?.path === r.path ? 'bg-lemon font-semibold text-ink shadow-[0_0_24px_-6px_var(--color-lemon)]' : 'text-white/85 hover:translate-x-0.5 hover:bg-white/10 hover:text-white'}`}
+                          className={`group flex h-8 items-center gap-2.5 rounded-md px-3 text-[13px] ${route?.path === r.path ? 'bg-white/10 font-medium text-white' : 'text-white/70 hover:bg-white/[0.06] hover:text-white'}`}
                         >
                           <r.icon
                             aria-hidden="true"
                             size={15}
-                            strokeWidth={route?.path === r.path ? 2.4 : 1.8}
-                            className={`shrink-0 transition-[color,rotate,scale] duration-200 ${route?.path === r.path ? '' : 'text-white/60 group-hover:-rotate-6 group-hover:scale-115 group-hover:text-lemon'}`}
+                            strokeWidth={route?.path === r.path ? 2.2 : 1.8}
+                            className={`shrink-0 transition-[color,scale] duration-200 ${route?.path === r.path ? 'text-lemon' : 'text-white/55 group-hover:scale-110 group-hover:text-white'}`}
                           />
                           {r.label}
+                          {route?.path === r.path && <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-lemon" />}
                         </a>
                       </li>
                     ))}
@@ -242,12 +252,12 @@ export function App() {
             );
           })}
         </nav>
-        <div className="space-y-3 border-t border-white/20 px-3 py-4 text-sm">
+        <div className="space-y-3 border-t border-white/10 px-3 py-4 text-[13px]">
           {isAdmin ? (
             <label className="flex flex-col gap-1 px-1">
-              <span className="text-xs text-white/60">Armazém ativo</span>
+              <span className="text-[11px] font-medium text-white/55">Armazém ativo</span>
               <select
-                className="bg-white px-2 py-1.5 text-ink"
+                className="h-8 rounded-md border border-white/15 bg-white/[0.06] px-2 text-[13px] text-white hover:bg-white/10"
                 value={activeWh?.id ?? ''}
                 onChange={(e) => void setActiveWh(e.target.value)}
               >
@@ -260,24 +270,24 @@ export function App() {
             </label>
           ) : (
             <p className="px-1">
-              <span className="block text-xs text-white/60">Armazém</span>
+              <span className="block text-[11px] font-medium text-white/55">Armazém</span>
               {activeWh?.code}
             </p>
           )}
           <div className="px-1">
-            <p className="truncate font-bold" title={session.user.displayName}>
+            <p className="truncate font-medium" title={session.user.displayName}>
               {session.user.displayName}
             </p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <a
                 href="#/conta"
                 aria-current={route?.path === '/conta' ? 'page' : undefined}
-                className={`underline-offset-4 hover:underline ${route?.path === '/conta' ? 'text-lemon' : 'text-white/80'}`}
+                className={`link-grow ${route?.path === '/conta' ? 'text-lemon' : 'text-white/70 hover:text-white'}`}
               >
                 A minha conta
               </a>
               <button
-                className="group inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/30 px-2.5 py-1 hover:border-lemon hover:text-lemon"
+                className="group inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/15 px-2.5 text-white/80 hover:border-white/30 hover:text-white"
                 onClick={() => void logout()}
               >
                 <LogOut aria-hidden="true" size={14} className="transition-transform duration-200 group-hover:-translate-x-0.5" />
@@ -287,10 +297,23 @@ export function App() {
           </div>
         </div>
       </aside>
-      <main id="main" className="min-w-0 flex-1 px-10 py-8">
-        <p className="no-print mb-4 font-mono text-xs text-ink-soft">
-          AUTOLEMON ERP&nbsp;&nbsp;/&nbsp;&nbsp;ARMAZÉM&nbsp;&nbsp;/&nbsp;&nbsp;{route?.label.toUpperCase()}
-        </p>
+      <main id="main" className="min-w-0 flex-1 px-8 pt-5 pb-10">
+        <DocumentTitle label={route?.label} />
+        <nav aria-label="Localização" className="no-print mb-5">
+          <ol className="flex items-center gap-1.5 text-[13px] text-ink-soft">
+            <li translate="no">AutoLemon ERP</li>
+            <li aria-hidden="true">
+              <ChevronRight size={13} />
+            </li>
+            <li>Armazém</li>
+            <li aria-hidden="true">
+              <ChevronRight size={13} />
+            </li>
+            <li aria-current="page" className="font-medium text-ink">
+              {route?.label}
+            </li>
+          </ol>
+        </nav>
         <div key={route?.path} className="animate-rise">
           {activeWh || route?.path === '/conta' ? route?.render() : <p>Sem armazém atribuído. Contacte o administrador.</p>}
         </div>

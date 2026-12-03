@@ -1,35 +1,41 @@
 /*
  * AutoLemon ERP design tokens (owning module: web). See docs/DESIGN_SYSTEM.md.
- * Owner's template colours (2026-12-02) with the owner's "modern and techy" request (2026-12-03):
- * Geist / Geist Mono (self-hosted), soft radii, short eased transitions, reduced motion respected. Token names are kept from v0.6 ("teal" = action colour, now ink).
- * All text/background pairs below meet WCAG 2.2 AA (4.5:1) — verified ratios in the doc.
+ * v0.6.24 makeover (owner, 2026-12-03): the clean SaaS standard (Linear / Stripe Dashboard craft
+ * bar) in the AutoLemon brand — cool neutral ground, white surfaces, hairline borders, ink actions,
+ * lemon only for "current" (active screen, selection, focus halo). Geist / Geist Mono self-hosted.
+ * Token names are kept from v0.6 ("teal" = action colour, ink). All text pairs ≥ 4.5:1 (doc).
  */
 @import 'tailwindcss';
 
 @theme {
-  --color-paper: #f8f7f2;
+  --color-paper: #f6f7f8;
   --color-surface: #ffffff;
+  --color-subtle: #f9fafb;
   --color-ink: #101218;
-  --color-ink-soft: #5a606a;
-  --color-line: #d5d8d5;
-  --color-line-strong: #6b7774;
+  --color-ink-soft: #5b636e;
+  --color-line: #e4e7eb;
+  --color-line-strong: #8b929c;
   --color-teal: #101218;
-  --color-teal-dark: #2c313b;
-  --color-teal-soft: #ecebe4;
+  --color-teal-dark: #2a2f38;
+  --color-teal-soft: #f1f2f4;
   --color-lemon: #e9ff36;
-  --color-lemon-soft: #f4ffb0;
-  --color-danger: #a3271f;
-  --color-danger-soft: #fbe9e7;
-  --color-ok: #1f6b3a;
-  --color-ok-soft: #e4f2e8;
+  --color-lemon-soft: #f6ffc7;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-ok: #067647;
+  --color-ok-soft: #ecfdf3;
   /* Self-hosted variable fonts (bundled by Vite, so CSP font-src 'self' holds). */
   --font-sans: 'Geist Variable', Arial, 'Liberation Sans', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Liberation Mono', Consolas, monospace;
   --radius-xs: 3px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  /* Layered, hue-tinted shadows (ambient + direct). */
+  --shadow-xs: 0 1px 2px rgba(16, 18, 24, 0.05);
+  --shadow-card: 0 1px 2px rgba(16, 18, 24, 0.04), 0 1px 3px rgba(16, 18, 24, 0.04);
+  --shadow-pop: 0 4px 6px -2px rgba(16, 18, 24, 0.05), 0 16px 32px -8px rgba(16, 18, 24, 0.2);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-rise: rise 0.28s var(--ease-out-quint) both;
   --animate-pop: pop 0.22s var(--ease-out-quint) both;
@@ -71,9 +77,9 @@ tr {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 1.5px solid var(--color-ink);
   outline-offset: 0;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-lemon) 75%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-lemon) 60%, transparent);
 }
 /* Dropdowns: Chrome/Edge 135+ render a styled, animated list (customizable select); other
    browsers keep their native list with the same closed look. Still a real <select>. */
@@ -87,6 +93,9 @@ textarea:focus-visible {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
     cursor: pointer;
   }
   select::picker-icon {
@@ -111,7 +120,7 @@ textarea:focus-visible {
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     background: var(--color-surface);
-    box-shadow: 0 16px 40px -12px rgba(16, 18, 24, 0.35);
+    box-shadow: var(--shadow-pop);
     opacity: 1;
     translate: 0 0;
     transition:
@@ -139,7 +148,7 @@ textarea:focus-visible {
   }
   option:hover,
   option:focus-visible {
-    background: var(--color-paper);
+    background: var(--color-teal-soft);
     padding-left: 1.1rem;
     outline: none;
   }
@@ -161,12 +170,6 @@ textarea:focus-visible {
 .link-grow:hover,
 .row-link:hover .link-grow {
   background-size: 100% 1.5px;
-}
-.row-link > td:first-child {
-  transition: box-shadow 0.2s var(--ease-out-quint);
-}
-.row-link:hover > td:first-child {
-  box-shadow: inset 3px 0 0 var(--color-ink);
 }
 .avail-dot {
   transition: transform 0.25s var(--ease-out-quint);
@@ -201,49 +204,69 @@ textarea:focus-visible {
   }
 }
 
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
 html,
 body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
-  /* Thin, quiet scrollbars (standard properties: Chrome 121+, Firefox, Safari 18.2+). */
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* Thin, quiet scroll bars (standard properties: Chrome 121+, Firefox, Safari 18.2+). */
   scrollbar-width: thin;
-  scrollbar-color: #c3c6c3 transparent;
+  scrollbar-color: #c9cdd3 transparent;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c3c6c3 transparent;
+  scrollbar-color: #c9cdd3 transparent;
 }
 *:hover {
-  scrollbar-color: #8d928f transparent;
+  scrollbar-color: #9aa1aa transparent;
 }
 .on-dark,
 .on-dark * {
   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
+::selection {
+  background: var(--color-lemon);
+  color: var(--color-ink);
+}
+input,
+textarea {
+  caret-color: var(--color-ink);
+}
+button,
+a,
+select,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: rgba(16, 18, 24, 0.4);
+  backdrop-filter: blur(3px);
+}
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
 
 /* Visible, consistent keyboard focus everywhere (WCAG 2.4.7 / 2.4.11); lemon on the dark sidebar. */
 :focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
 .on-dark :focus-visible {
   outline-color: var(--color-lemon);
-}
-
-/* The black rule under page titles, with the template's slanted end. */
-.title-rule {
-  height: 6px;
-  background: var(--color-ink);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  animation: draw 0.6s var(--ease-out-quint) both;
-  transform-origin: left;
-}
-@keyframes draw {
-  from {
-    transform: scaleX(0);
-  }
 }
 
 .num {

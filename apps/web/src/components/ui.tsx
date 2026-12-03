@@ -5,6 +5,7 @@
  * Rendering rule: all user/API data is rendered as React text children (auto-escaped). No
  * component in this app uses dangerouslySetInnerHTML (ESLint rule enforces it).
  */
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../api';
 
@@ -23,18 +24,18 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby="page-title" className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <section aria-labelledby="page-title" className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
         <div className="max-w-3xl">
-          <h1 id="page-title" className="text-4xl font-bold tracking-[-0.03em] uppercase">
+          <h1 id="page-title" className="text-[22px] leading-tight font-semibold tracking-[-0.02em] text-balance">
             {title}
           </h1>
-          <p className="mt-2 text-ink-soft">{purpose}</p>
+          <p className="mt-1 text-ink-soft">{purpose}</p>
           {steps && (
-            <ol className="mt-3 flex flex-wrap gap-2 text-sm text-ink-soft">
+            <ol className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-soft">
               {steps.map((s, i) => (
-                <li key={s} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1">
-                  <span className="inline-grid h-5 w-5 place-items-center rounded-full bg-ink font-mono text-xs text-white">{i + 1}</span>
+                <li key={s} className="inline-flex items-center gap-1.5">
+                  <span className="font-mono text-[11px] text-ink">{i + 1}</span>
                   {s}
                 </li>
               ))}
@@ -43,7 +44,6 @@ export function Page({
         </div>
         {actions && <div className="no-print flex gap-2">{actions}</div>}
       </header>
-      <div className="title-rule" aria-hidden="true" />
       {children}
     </section>
   );
@@ -52,8 +52,8 @@ export function Page({
 /** Card / panel. */
 export function Panel({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <div className={`animate-rise rounded-lg border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,18,24,0.04)] ${className}`}>
-      {title && <h2 className="mb-3 text-base font-semibold tracking-tight">{title}</h2>}
+    <div className={`rounded-lg border border-line bg-surface p-4 shadow-[var(--shadow-card)] ${className}`}>
+      {title && <h2 className="mb-3 text-sm font-semibold tracking-[-0.01em]">{title}</h2>}
       {children}
     </div>
   );
@@ -76,10 +76,9 @@ export function Button({
   small?: boolean;
 }) {
   const v = {
-    primary:
-      'btn-shine bg-teal text-white border-teal hover:bg-teal-dark hover:shadow-[0_4px_14px_-4px_rgba(16,18,24,0.5)] hover:-translate-y-px',
-    secondary: 'bg-surface text-ink border-line hover:border-ink hover:-translate-y-px hover:shadow-sm',
-    danger: 'bg-danger text-white border-danger hover:opacity-90 hover:-translate-y-px',
+    primary: 'btn-shine bg-teal text-white border-teal shadow-[var(--shadow-xs)] hover:bg-teal-dark',
+    secondary: 'bg-surface text-ink border-line shadow-[var(--shadow-xs)] hover:border-line-strong hover:bg-subtle',
+    danger: 'bg-danger text-white border-danger shadow-[var(--shadow-xs)] hover:brightness-110',
     ghost: 'link-grow bg-transparent text-teal border-transparent',
   }[variant];
   return (
@@ -87,7 +86,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`${v} ${small ? 'px-2 py-1 text-sm' : 'px-3 py-2'} inline-flex items-center justify-center gap-1.5 rounded-md border font-medium active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none`}
+      className={`${v} ${small ? 'h-7 px-2 text-[13px]' : 'h-9 px-3.5 text-sm'} inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100`}
     >
       {children}
     </button>
@@ -138,7 +137,7 @@ export function Field({
         inputMode={inputMode}
         maxLength={maxLength ?? 200}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-line-strong bg-surface px-2.5 py-2 text-base hover:border-ink"
+        className="h-9 rounded-md border border-line-strong/70 bg-surface px-3 text-sm text-ink shadow-[var(--shadow-xs)] placeholder:text-ink-soft hover:border-line-strong"
         aria-describedby={hint ? `${id}-hint` : undefined}
       />
       {hint && (
@@ -175,7 +174,7 @@ export function Select({
         value={value}
         required={required}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-line-strong bg-surface px-2.5 py-2 text-base hover:border-ink"
+        className="h-9 rounded-md border border-line-strong/70 bg-surface px-3 text-sm text-ink shadow-[var(--shadow-xs)] placeholder:text-ink-soft hover:border-line-strong"
       >
         {!options.some((o) => o.value === '') && <option value="">— escolher —</option>}
         {options.map((o) => (
@@ -218,7 +217,7 @@ export function ScanInput({ label, onScan, autoFocus = true }: { label: string; 
             ref.current?.focus();
           }
         }}
-        className="rounded border-2 border-teal bg-lemon-soft px-2 py-2 font-mono text-lg"
+        className="h-11 rounded-md border-2 border-teal bg-lemon-soft px-3 font-mono text-base"
         placeholder="Ler código e Enter"
       />
     </div>
@@ -228,13 +227,15 @@ export function ScanInput({ label, onScan, autoFocus = true }: { label: string; 
 /** Status message (role=status/alert for screen readers). Never claims success that did not happen. */
 export function Notice({ kind, children }: { kind: 'error' | 'ok' | 'info'; children: ReactNode }) {
   const cls = {
-    error: 'bg-danger-soft text-danger border-danger',
-    ok: 'bg-ok-soft text-ok border-ok',
-    info: 'bg-teal-soft text-ink border-teal',
+    error: 'bg-danger-soft text-danger border-danger/25',
+    ok: 'bg-ok-soft text-ok border-ok/25',
+    info: 'bg-teal-soft text-ink border-line',
   }[kind];
+  const Icon = { error: CircleAlert, ok: CircleCheck, info: Info }[kind];
   return (
-    <div role={kind === 'error' ? 'alert' : 'status'} className={`rounded border-l-4 px-3 py-2 text-sm ${cls}`}>
-      {children}
+    <div role={kind === 'error' ? 'alert' : 'status'} className={`flex animate-rise gap-2 rounded-md border px-3 py-2 text-sm ${cls}`}>
+      <Icon aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -279,7 +280,7 @@ export function Table<T>({
   /** Mouse convenience only: keep a button in the row for keyboard users. */
   onRowClick?: (r: T) => void;
 }) {
-  if (!rows.length) return <p className="text-sm text-ink-soft">{empty}</p>;
+  if (!rows.length) return <p className="px-3 py-6 text-center text-sm text-ink-soft">{empty}</p>;
   return (
     // Focusable so keyboard users can scroll wide tables horizontally (WCAG 2.1.1).
     <div
@@ -290,9 +291,9 @@ export function Table<T>({
     >
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="bg-ink text-left text-white">
+          <tr className="border-b border-line bg-subtle text-left text-ink-soft">
             {cols.map((c) => (
-              <th key={c.h} scope="col" className={`px-3 py-2.5 font-bold ${c.num ? 'text-right' : ''}`}>
+              <th key={c.h} scope="col" className={`px-3 py-2 text-xs font-medium whitespace-nowrap ${c.num ? 'text-right' : ''}`}>
                 {c.h}
               </th>
             ))}
@@ -302,11 +303,11 @@ export function Table<T>({
           {rows.map((r) => (
             <tr
               key={rowKey(r)}
-              className={`border-b border-line last:border-0 ${onRowClick ? 'row-link cursor-pointer hover:bg-surface' : 'hover:bg-paper'}`}
+              className={`border-b border-line last:border-0 ${onRowClick ? 'row-link cursor-pointer hover:bg-subtle' : 'hover:bg-subtle'}`}
               onClick={onRowClick && (() => onRowClick(r))}
             >
               {cols.map((c) => (
-                <td key={c.h} className={`px-3 py-2 ${c.num ? 'num' : ''}`}>
+                <td key={c.h} className={`px-3 py-2.5 ${c.num ? 'num' : ''}`}>
                   {c.c(r)}
                 </td>
               ))}
@@ -398,5 +399,11 @@ export function Pill({ children, tone = 'neutral' }: { children: ReactNode; tone
     warn: 'bg-lemon-soft text-ink',
     danger: 'bg-danger-soft text-danger',
   }[tone];
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{children}</span>;
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-current/15 ring-inset ${cls}`}
+    >
+      {children}
+    </span>
+  );
 }

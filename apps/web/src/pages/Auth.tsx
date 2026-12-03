@@ -23,7 +23,8 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
       </aside>
       <main className="flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md animate-pop">
-          <Panel title={title}>{children}</Panel>
+          <h1 className="mb-4 text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
+          <Panel>{children}</Panel>
           <p className="mt-3 text-xs text-ink-soft">Acesso restrito. Todas as ações são registadas.</p>
         </div>
       </main>

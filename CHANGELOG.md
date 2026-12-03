@@ -2,6 +2,35 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.24-WMS] — 2026-12-03
+
+Owner request: a complete frontend makeover using the impeccable, UI/UX Pro Max and Web Interface
+Guidelines skills. Owner's choices: main users are warehouse operators and managers on desktop and
+tablet; keep the logo and the lemon/black colours; direction **clean SaaS standard** (Linear /
+Stripe Dashboard craft level). Visual and interaction only — no API, data or migration change.
+Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Changed
+
+- **Look**: cool neutral ground, white panels with hairline borders and soft layered shadows,
+  ink actions, lemon only for "current" (active screen icon and dot, selection, focus halo, chosen
+  dropdown option). Sentence-case 22 px page titles with a quiet purpose line and numbered steps;
+  the big upper-case title and black rule are gone.
+- **Tables**: light header row, roomier rows, hovered rows tint; empty states centred.
+- **Controls**: 36 px buttons and fields with subtle press feedback; inputs, selects and dropdown
+  lists restyled to match; notices with a full border and a leading icon instead of a side stripe.
+- **Sidebar**: quieter navigation (active = soft tint + lemon icon and dot), smaller logo, dark
+  warehouse switcher, slimmer account block. **Breadcrumb** is a real navigation landmark.
+- **Stock**: 44 px search with a `/` keyboard shortcut and hint, results in a bordered table.
+- **Product window**: white header with the reference, "Fechar Esc", key figures in one divided
+  strip; Tab stays inside the window, Esc or a click outside closes it, focus returns to the row.
+- **Sign-in / activation**: page title above the form card.
+- Web Interface Guidelines: browser tab title follows the screen; `theme-color`; `color-scheme`;
+  lemon text selection; ink caret; `touch-action: manipulation`; placeholder ends with "…";
+  overscroll containment in the window.
+- Docs: `apps/web/PRODUCT.md` (product truth), `apps/web/DESIGN.md` (rules),
+  `docs/DESIGN_SYSTEM.md` (tokens and measured contrast).
+
 ## [0.6.23-WMS] — 2026-12-03
 
 Owner requests: more hover motion, styled dropdowns and scroll bars, smaller logo and an overall
