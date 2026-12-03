@@ -44,16 +44,38 @@ Automated axe-core (WCAG 2.0/2.1/2.2 A+AA rules) checks pass on the login and st
 (e2e). Exceptions/unknowns: other screens are not yet axe-scanned (T-10); colour is never the only
 carrier of status (pills always include text).
 
-## 2. Typography, shape and layout
+## 2. Typography, shape, motion and layout
 
-Arial (Liberation Sans fallback) for text; Liberation Mono (Consolas / Courier New fallback) for
-references, the breadcrumb and the "ERP" label — system fonts only (CSP-friendly, no downloads).
-Base 15 px; page title 48 px bold upper case with a 6 px ink rule whose right end is slanted;
-tables 14 px with tabular numerals right-aligned (`.num`) and an ink header row with white bold
-labels. **Square corners everywhere** (all Tailwind radius tokens are 0). Layout: 260 px ink
-sidebar (logo, "ERP", navigation with the active item filled lemon, warehouse and user at the
-bottom; sticky, navigation scrolls), content with the breadcrumb `AUTOLEMON ERP / ARMAZÉM / <SCREEN>` (module named, as under the logo: "ERP · ARMAZÉM") in
-mono. The Stock screen uses the template's large white search bar with the octagonal search icon.
+**v0.6.22 (owner: "modern and techy").** Geist Variable for text and Geist Mono Variable for
+references, codes and the breadcrumb, self-hosted from `@fontsource-variable/*` (no third-party
+requests; CSP `font-src 'self'`). Base 15 px; page title 48 px bold upper case with a 6 px ink
+rule (slanted end) that draws in; tables 14 px with tabular numerals right-aligned (`.num`) and an
+ink header row. Radii: 3 / 6 / 8 / 12 / 16 px (`xs`…`xl`): inputs, buttons and tables 6–8 px,
+panels 12 px, the product window 16 px; pills fully round.
+
+**Icons**: Lucide (`lucide-react`), 1.8 px stroke (2.4 when active), always `aria-hidden` next to
+a text label — never icon-only controls.
+
+**Motion** (tokens in `styles.css`): `rise` (screens, panels; 280 ms, ease-out-quint), `pop`
+(dialogs, sign-in card), `fade` (backdrops), `draw` (title rule). Controls transition colour,
+border, shadow and a 1 px lift in 150–200 ms. `prefers-reduced-motion: reduce` turns every
+animation and transition off. Overlays are rendered in a portal so animated ancestors cannot
+become their containing block.
+
+**Layout**: 260 px ink sidebar (logo, "ERP · ARMAZÉM", sections with icons, active item filled
+lemon with a soft glow, warehouse and user at the bottom; sticky, menu scrolls), content with the
+breadcrumb `AUTOLEMON ERP / ARMAZÉM / <SCREEN>`. Sign-in: split screen, dark brand side with a
+dotted lemon grid.
+
+### Patterns added in v0.6.21
+
+- Navigation sections (Stock, Operações, Análise, Configuração) as visual labels (`aria-hidden`)
+  with each list named by `aria-label`; white 60 % on ink for the labels (≥ 7:1).
+- Availability: a 10 px square marker (green / lemon with ink ring / red) **always followed by
+  the text** — colour never carries the meaning alone.
+- Product window: ink header with the reference in 30 px mono; one row of key figures in 48 px
+  bold; everything else in titled sections at body size. One bold element per view.
+- Document states are always shown in pt-PT (`docStatusLabel`), never as internal codes.
 
 ## 3. Components (`components/ui.tsx`)
 

@@ -2,6 +2,54 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.22-WMS] — 2026-12-03
+
+Owner request: "more modern and fluid, icons, modern fonts, hover animations — modern and
+techy". Visual only — no API, data or migration change. Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Changed
+
+- **Fonts**: Geist and Geist Mono (variable, self-hosted through the build — no external font
+  requests, CSP `font-src 'self'` unchanged), replacing Arial / Liberation Mono.
+- **Icons** (Lucide) on every menu item, the search bar, the product window (close, key figures,
+  section titles) and "Sair". Icons are decorative; labels still name everything.
+- **Motion**: screens rise in on navigation, panels ease in, the product window pops in over a
+  blurred backdrop, the title rule draws in; buttons lift slightly on hover, menu items slide and
+  their icon turns lemon, the active item glows; inputs get a lemon focus halo in addition to the
+  ink outline. Everything respects "reduce motion" (no animation at all).
+- **Shape**: soft radii (6–16 px) on panels, inputs, buttons, tables, pills and the dialog.
+- Workflow steps shown as numbered chips; availability dots are round.
+- **Sign-in and activation screens**: split layout with the logo, a short description and a
+  dotted lemon grid on the dark side.
+- Fixed: the product window is now rendered at page level, so animated screens cannot offset it;
+  list/detail screens no longer overflow to the right.
+
+### Dependencies
+
+- Added `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` 5.3.0 (OFL-1.1) and
+  `lucide-react` 1.87.0 (ISC). `pnpm security:scan` passes (no advisories, no copyleft).
+
+## [0.6.21-WMS] — 2026-12-03
+
+Owner request: improve the interface design within the template. Visual and wording only — no
+API, data or migration change. Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Changed
+
+- **Navigation** grouped into Stock, Operações, Análise and Configuração; more compact items; the
+  account link moved under the user's name next to "Sair"; smaller logo so more fits on screen.
+- **Stock screen**: result count ("4 artigos", with a note at the 100-result limit), the
+  reference as a bold monospace link with the brand under it, larger stock figure, availability as
+  a square colour marker plus text, white row highlight on hover.
+- **Product window**: dark header with the reference in large monospace and brand — description;
+  a top row of key figures (free here with availability and minimum, free in all warehouses, sale
+  price with IVA for administrators); sections titled Artigo, Custos e preços, Stock em …, Todos
+  os armazéns, Equivalências; "Ver por localização (n)".
+- **Document states in pt-PT** everywhere (Rascunho, Aberta, Em receção, Alocada, Em curso, Em
+  trânsito, Fechada, Anulada, …) instead of the internal codes (CLOSED, DRAFT, …).
+- Receção, Saídas, Transferências and Contagens: the document list column is wider (2:3) and
+  document numbers no longer break across lines.
+
 ## [0.6.20-WMS] — 2026-12-02
 
 Owner request, release R4 of the WMS article and stock-screen changes: the interface follows the

@@ -7,6 +7,27 @@
  * warehouse scope server-side.
  */
 import { type ReactNode, useEffect, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ChartColumn,
+  ClipboardCheck,
+  History,
+  Layers,
+  LogOut,
+  type LucideIcon,
+  Network,
+  Package,
+  PackageSearch,
+  RefreshCw,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Tag,
+  Truck,
+  Undo2,
+  UserRound,
+} from 'lucide-react';
 import { Logo } from './components/Logo';
 import { Button, Field, Form } from './components/ui';
 import { AccountPage } from './pages/Account';
@@ -23,30 +44,65 @@ import { useSession } from './session';
 
 interface RouteDef {
   path: string;
+  /** Navigation icon (decorative; the label names the screen). */
+  icon: LucideIcon;
   label: string;
+  /** Navigation section; routes without one (the account) live in the user block. */
+  group?: 'Stock' | 'Operações' | 'Análise' | 'Configuração';
   perm?: string;
   admin?: boolean;
   render: () => ReactNode;
 }
 
+/** Order of the navigation sections. */
+const NAV_GROUPS = ['Stock', 'Operações', 'Análise', 'Configuração'] as const;
+
 const ROUTES: RouteDef[] = [
-  { path: '/', label: 'Stock', perm: 'wms.view', render: () => <StockPage /> },
-  { path: '/rececao', label: 'Receção', perm: 'wms.receive', render: () => <InboundPage /> },
-  { path: '/arrumacao', label: 'Arrumação', perm: 'wms.putaway', render: () => <PutawayPage /> },
-  { path: '/saidas', label: 'Saídas', perm: 'wms.pick', render: () => <OutboundPage /> },
-  { path: '/transferencias', label: 'Transferências', perm: 'wms.view', render: () => <TransfersPage /> },
-  { path: '/devolucoes', label: 'Devoluções', perm: 'wms.returns', render: () => <ReturnsPage /> },
-  { path: '/contagens', label: 'Contagens', perm: 'wms.count', render: () => <CountsPage /> },
-  { path: '/reposicao', label: 'Reposição', perm: 'wms.replenish', render: () => <ReplenishmentPage /> },
-  { path: '/historico', label: 'Histórico', perm: 'wms.report', render: () => <CorrectionsPage /> },
-  { path: '/relatorios', label: 'Relatórios', perm: 'wms.report', render: () => <ReportsPage /> },
-  { path: '/artigos', label: 'Artigos', perm: 'wms.view', render: () => <SkusPage /> },
-  { path: '/estrutura', label: 'Estrutura', perm: 'wms.view', render: () => <StructurePage /> },
-  { path: '/etiquetas', label: 'Etiquetas', perm: 'wms.view', render: () => <LabelsPage /> },
-  { path: '/admin', label: 'Administração', admin: true, render: () => <AdminPage /> },
-  { path: '/auditoria', label: 'Auditoria', perm: 'admin.audit.read', render: () => <AuditPage /> },
-  { path: '/seguranca', label: 'Segurança', perm: 'admin.audit.read', render: () => <SecurityPage /> },
-  { path: '/conta', label: 'A minha conta', render: () => <AccountPage /> },
+  { path: '/', icon: PackageSearch, group: 'Stock', label: 'Stock', perm: 'wms.view', render: () => <StockPage /> },
+  { path: '/rececao', icon: ArrowDownToLine, group: 'Operações', label: 'Receção', perm: 'wms.receive', render: () => <InboundPage /> },
+  { path: '/arrumacao', icon: Layers, group: 'Operações', label: 'Arrumação', perm: 'wms.putaway', render: () => <PutawayPage /> },
+  { path: '/saidas', icon: Truck, group: 'Operações', label: 'Saídas', perm: 'wms.pick', render: () => <OutboundPage /> },
+  {
+    path: '/transferencias',
+    icon: ArrowLeftRight,
+    group: 'Operações',
+    label: 'Transferências',
+    perm: 'wms.view',
+    render: () => <TransfersPage />,
+  },
+  { path: '/devolucoes', icon: Undo2, group: 'Operações', label: 'Devoluções', perm: 'wms.returns', render: () => <ReturnsPage /> },
+  { path: '/contagens', icon: ClipboardCheck, group: 'Operações', label: 'Contagens', perm: 'wms.count', render: () => <CountsPage /> },
+  {
+    path: '/reposicao',
+    icon: RefreshCw,
+    group: 'Operações',
+    label: 'Reposição',
+    perm: 'wms.replenish',
+    render: () => <ReplenishmentPage />,
+  },
+  { path: '/historico', icon: History, group: 'Análise', label: 'Histórico', perm: 'wms.report', render: () => <CorrectionsPage /> },
+  { path: '/relatorios', icon: ChartColumn, group: 'Análise', label: 'Relatórios', perm: 'wms.report', render: () => <ReportsPage /> },
+  { path: '/artigos', icon: Package, group: 'Stock', label: 'Artigos', perm: 'wms.view', render: () => <SkusPage /> },
+  { path: '/estrutura', icon: Network, group: 'Configuração', label: 'Estrutura', perm: 'wms.view', render: () => <StructurePage /> },
+  { path: '/etiquetas', icon: Tag, group: 'Stock', label: 'Etiquetas', perm: 'wms.view', render: () => <LabelsPage /> },
+  { path: '/admin', icon: Settings, group: 'Configuração', label: 'Administração', admin: true, render: () => <AdminPage /> },
+  {
+    path: '/auditoria',
+    icon: ScrollText,
+    group: 'Configuração',
+    label: 'Auditoria',
+    perm: 'admin.audit.read',
+    render: () => <AuditPage />,
+  },
+  {
+    path: '/seguranca',
+    icon: ShieldCheck,
+    group: 'Configuração',
+    label: 'Segurança',
+    perm: 'admin.audit.read',
+    render: () => <SecurityPage />,
+  },
+  { path: '/conta', icon: UserRound, label: 'A minha conta', render: () => <AccountPage /> },
 ];
 
 function useHashPath(): string {
@@ -150,29 +206,51 @@ export function App() {
         Saltar para o conteúdo
       </a>
       <aside className="on-dark no-print sticky top-0 flex h-screen w-[260px] shrink-0 flex-col bg-ink text-white">
-        <div className="px-8 pt-8 pb-8">
+        <div className="px-8 pt-7 pb-6">
           <Logo />
         </div>
-        <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-[15px]">
-          <ul className="space-y-1">
-            {visible.map((r) => (
-              <li key={r.path}>
-                <a
-                  href={`#${r.path}`}
-                  aria-current={route?.path === r.path ? 'page' : undefined}
-                  className={`block px-4 py-2 text-base ${route?.path === r.path ? 'bg-lemon text-ink' : 'text-white hover:bg-white/10'}`}
-                >
-                  {r.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-[15px] pb-4">
+          {NAV_GROUPS.map((g) => {
+            const items = visible.filter((r) => r.group === g);
+            return (
+              items.length > 0 && (
+                <div key={g} className="mb-4">
+                  <p aria-hidden="true" className="px-4 pb-1 text-xs text-white/60">
+                    {g}
+                  </p>
+                  <ul aria-label={g}>
+                    {items.map((r) => (
+                      <li key={r.path}>
+                        <a
+                          href={`#${r.path}`}
+                          aria-current={route?.path === r.path ? 'page' : undefined}
+                          className={`group flex items-center gap-3 rounded-md px-3 py-1.5 text-[15px] ${route?.path === r.path ? 'bg-lemon font-semibold text-ink shadow-[0_0_24px_-6px_var(--color-lemon)]' : 'text-white/85 hover:translate-x-0.5 hover:bg-white/10 hover:text-white'}`}
+                        >
+                          <r.icon
+                            aria-hidden="true"
+                            size={17}
+                            strokeWidth={route?.path === r.path ? 2.4 : 1.8}
+                            className={route?.path === r.path ? '' : 'text-white/60 transition-colors group-hover:text-lemon'}
+                          />
+                          {r.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            );
+          })}
         </nav>
-        <div className="space-y-2 border-t border-white/20 px-[15px] py-4 text-sm">
+        <div className="space-y-3 border-t border-white/20 px-[15px] py-4 text-sm">
           {isAdmin ? (
-            <label className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-white/80">ARMAZÉM</span>
-              <select className="bg-white px-2 py-1 text-ink" value={activeWh?.id ?? ''} onChange={(e) => void setActiveWh(e.target.value)}>
+            <label className="flex flex-col gap-1 px-1">
+              <span className="text-xs text-white/60">Armazém ativo</span>
+              <select
+                className="bg-white px-2 py-1.5 text-ink"
+                value={activeWh?.id ?? ''}
+                onChange={(e) => void setActiveWh(e.target.value)}
+              >
                 {session.warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.code} · {w.name}
@@ -181,13 +259,31 @@ export function App() {
               </select>
             </label>
           ) : (
-            <p>Armazém: {activeWh?.code}</p>
+            <p className="px-1">
+              <span className="block text-xs text-white/60">Armazém</span>
+              {activeWh?.code}
+            </p>
           )}
-          <div className="flex items-center justify-between gap-2">
-            <span aria-label="Utilizador">{session.user.displayName}</span>
-            <button className="border border-white/40 px-2 py-1 hover:bg-white/10" onClick={() => void logout()}>
-              Sair
-            </button>
+          <div className="px-1">
+            <p className="truncate font-bold" title={session.user.displayName}>
+              {session.user.displayName}
+            </p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <a
+                href="#/conta"
+                aria-current={route?.path === '/conta' ? 'page' : undefined}
+                className={`underline-offset-4 hover:underline ${route?.path === '/conta' ? 'text-lemon' : 'text-white/80'}`}
+              >
+                A minha conta
+              </a>
+              <button
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/30 px-2.5 py-1 hover:border-lemon hover:text-lemon"
+                onClick={() => void logout()}
+              >
+                <LogOut aria-hidden="true" size={14} />
+                Sair
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -195,7 +291,9 @@ export function App() {
         <p className="no-print mb-6 font-mono text-base text-ink-soft">
           AUTOLEMON ERP&nbsp;&nbsp;/&nbsp;&nbsp;ARMAZÉM&nbsp;&nbsp;/&nbsp;&nbsp;{route?.label.toUpperCase()}
         </p>
-        {activeWh || route?.path === '/conta' ? route?.render() : <p>Sem armazém atribuído. Contacte o administrador.</p>}
+        <div key={route?.path} className="animate-rise">
+          {activeWh || route?.path === '/conta' ? route?.render() : <p>Sem armazém atribuído. Contacte o administrador.</p>}
+        </div>
       </main>
       <StepUpDialog />
     </div>

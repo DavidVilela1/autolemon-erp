@@ -1,4 +1,4 @@
-# WMS release evidence — v0.6.20
+# WMS release evidence — v0.6.22
 
 Owning module: release management. Companion of `docs/WMS_RELEASE_GATE.md` (criteria and
 status, generated from `docs/WMS_RELEASE_STATUS.json`). This file records **how** each piece of

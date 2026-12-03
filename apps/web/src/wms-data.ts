@@ -117,6 +117,29 @@ export function holderRef(v: string): { nodeId?: string; containerId?: string } 
   return v.startsWith('c:') ? { containerId: v.slice(2) } : { nodeId: v.slice(2) };
 }
 
+/** Document states in pt-PT with the pill tone: finished = ok, cancelled = neutral, otherwise open work. */
+const DOC_STATUS: Record<string, [string, 'ok' | 'warn' | 'neutral']> = {
+  DRAFT: ['Rascunho', 'warn'],
+  OPEN: ['Aberta', 'warn'],
+  RECEIVING: ['Em receção', 'warn'],
+  ALLOCATED: ['Alocada', 'warn'],
+  IN_PROGRESS: ['Em curso', 'warn'],
+  IN_TRANSIT: ['Em trânsito', 'warn'],
+  PARTIALLY_RECEIVED: ['Parcialmente recebida', 'warn'],
+  RECEIVED: ['Recebida', 'ok'],
+  INSPECTION: ['Em inspeção', 'warn'],
+  SUBMITTED: ['Submetida', 'warn'],
+  APPROVED: ['Aprovada', 'ok'],
+  DONE: ['Concluída', 'ok'],
+  DISPATCHED: ['Expedida', 'ok'],
+  CLOSED: ['Fechada', 'ok'],
+  CANCELLED: ['Anulada', 'neutral'],
+};
+/** pt-PT label of a document state (unknown states are shown as they are). */
+export const docStatusLabel = (s: string | null | undefined) => (s ? (DOC_STATUS[s]?.[0] ?? s) : '—');
+/** Pill tone of a document state. */
+export const docStatusTone = (s: string | null | undefined) => (s ? (DOC_STATUS[s]?.[1] ?? 'neutral') : 'neutral');
+
 /** Human labels for stock statuses (pt-PT). */
 export const STATUS_PT: Record<string, string> = {
   AVAILABLE: 'Disponível',

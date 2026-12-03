@@ -22,6 +22,8 @@ import {
 } from '../components/ui';
 import { useSession } from '../session';
 import {
+  docStatusLabel,
+  docStatusTone,
   holderOptions,
   holderRef,
   loadContainers,
@@ -71,7 +73,7 @@ export function InboundPage() {
       purpose="Entradas previstas ou não planeadas, sem necessidade de encomenda de compra. Faltas, excessos e danos ficam registados."
       steps={['Crie/abra a entrada', 'Leia os códigos', 'Feche para registar faltas']}
     >
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Panel title="Entradas" className="lg:col-span-1">
           {list.loading ? (
             <Loading />
@@ -84,11 +86,11 @@ export function InboundPage() {
                   h: 'Número',
                   c: (r) => (
                     <Button variant="ghost" small onClick={() => (setOpenId(r.id!), setCf({ lineId: '', cost: '' }))}>
-                      {r.number}
+                      <span className="font-mono whitespace-nowrap">{r.number}</span>
                     </Button>
                   ),
                 },
-                { h: 'Estado', c: (r) => <Pill tone={r.status === 'CLOSED' ? 'ok' : 'warn'}>{r.status}</Pill> },
+                { h: 'Estado', c: (r) => <Pill tone={docStatusTone(r.status)}>{docStatusLabel(r.status)}</Pill> },
                 { h: 'Rec./Prev.', c: (r) => `${fmtQty(r.qtyReceived)} / ${fmtQty(r.qtyExpected)}`, num: true },
                 { h: 'Data', c: (r) => fmtDate(r.createdAt) },
               ]}
@@ -171,10 +173,9 @@ export function InboundPage() {
         <Panel
           title={
             doc.data
-              ? `Entrada ${doc.data.number} (${doc.data.status})${doc.data.supplier ? ` · ${doc.data.supplier}` : ''}`
+              ? `Entrada ${doc.data.number} (${docStatusLabel(doc.data.status)})${doc.data.supplier ? ` · ${doc.data.supplier}` : ''}`
               : 'Selecione uma entrada'
           }
-          className="lg:col-span-2"
         >
           {doc.data && (
             <>

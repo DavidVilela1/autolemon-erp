@@ -5,18 +5,29 @@
 import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 import { useEffect, useState } from 'react';
 import { api, ApiError, setCsrf } from '../api';
+import { Logo } from '../components/Logo';
 import { Button, ErrorNotice, Field, Form, Notice, Panel, useAction } from '../components/ui';
 import { useSession } from '../session';
 
+/** Sign-in layout: brand panel on the left (wide screens), form on the right. */
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="mx-auto mt-16 max-w-md px-4">
-      <p className="mb-2 text-sm font-semibold tracking-wide text-teal">
-        Auto<span className="rounded bg-lemon px-1 text-ink">Lemon</span> ERP · Armazém
-      </p>
-      <Panel title={title}>{children}</Panel>
-      <p className="mt-3 text-xs text-ink-soft">Acesso restrito. Todas as ações são registadas.</p>
-    </main>
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="on-dark relative hidden flex-col justify-between overflow-hidden bg-ink bg-[radial-gradient(rgba(233,255,54,0.12)_1px,transparent_1px)] [background-size:22px_22px] p-12 text-white lg:flex">
+        <Logo />
+        <div className="animate-rise">
+          <p className="max-w-sm text-4xl leading-tight font-semibold tracking-tight">Stock, receção e expedição num só lugar.</p>
+          <p className="mt-4 max-w-sm text-white/70">Peças auto, referências e equivalências, em todos os armazéns.</p>
+        </div>
+        <p className="font-mono text-xs text-white/60">AUTOLEMON ERP / ARMAZÉM</p>
+      </aside>
+      <main className="flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md animate-pop">
+          <Panel title={title}>{children}</Panel>
+          <p className="mt-3 text-xs text-ink-soft">Acesso restrito. Todas as ações são registadas.</p>
+        </div>
+      </main>
+    </div>
   );
 }
 

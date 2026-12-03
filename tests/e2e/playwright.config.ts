@@ -18,6 +18,7 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5199',
     locale: 'pt-PT',
     timezoneId: 'Europe/Lisbon',
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     launchOptions: process.env.PLAYWRIGHT_CHROME_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } : {},
   },

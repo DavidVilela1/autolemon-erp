@@ -6,7 +6,19 @@ import { useState } from 'react';
 import { api, fmtDate, fmtQty } from '../api';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, Select, Table, useAction, useLoad } from '../components/ui';
 import { useSession } from '../session';
-import { holderOptions, holderRef, loadContainers, loadNodes, loadPositions, loadSkus, nodeOptions, type Row, wp } from '../wms-data';
+import {
+  docStatusLabel,
+  docStatusTone,
+  holderOptions,
+  holderRef,
+  loadContainers,
+  loadNodes,
+  loadPositions,
+  loadSkus,
+  nodeOptions,
+  type Row,
+  wp,
+} from '../wms-data';
 
 interface TransferDoc {
   id: string;
@@ -44,7 +56,7 @@ export function TransfersPage() {
       purpose="Envio entre armazéns: expedição na origem, em trânsito, receção e arrumação no destino. Cada lado só vê o seu armazém."
       steps={['Origem cria e expede', 'Destino recebe no cais', 'Destino arruma']}
     >
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Panel title="Transferências">
           <Table
             rows={list.data ?? []}
@@ -54,12 +66,12 @@ export function TransfersPage() {
                 h: 'Número',
                 c: (r) => (
                   <Button small variant="ghost" onClick={() => setOpenId(r.id!)}>
-                    {r.number}
+                    <span className="font-mono whitespace-nowrap">{r.number}</span>
                   </Button>
                 ),
               },
               { h: 'Rota', c: (r) => `${r.sourceCode} → ${r.destCode}` },
-              { h: 'Estado', c: (r) => <Pill>{r.status}</Pill> },
+              { h: 'Estado', c: (r) => <Pill tone={docStatusTone(r.status)}>{docStatusLabel(r.status)}</Pill> },
               { h: 'Em trânsito', c: (r) => fmtQty(r.qtyInTransit), num: true },
             ]}
           />
@@ -95,10 +107,7 @@ export function TransfersPage() {
             <p className="mt-2 text-xs text-ink-soft">Os destinos possíveis são definidos pelo administrador.</p>
           )}
         </Panel>
-        <Panel
-          title={d ? `${d.number}: ${d.sourceCode} → ${d.destCode} (${d.status})` : 'Selecione uma transferência'}
-          className="lg:col-span-2"
-        >
+        <Panel title={d ? `${d.number}: ${d.sourceCode} → ${d.destCode} (${docStatusLabel(d.status)})` : 'Selecione uma transferência'}>
           {d && (
             <div className="space-y-3">
               <Table
@@ -322,7 +331,7 @@ export function ReturnsPage() {
             <ul className="space-y-2 text-sm">
               {(list.data ?? []).map((r) => (
                 <li key={r.id} className="rounded border border-line p-2">
-                  <strong>{r.number}</strong> <Pill tone={r.status === 'CLOSED' ? 'ok' : 'warn'}>{r.status}</Pill>
+                  <strong>{r.number}</strong> <Pill tone={docStatusTone(r.status)}>{docStatusLabel(r.status)}</Pill>
                   {(r.lines as Row[]).map((l) => (
                     <div key={l.lineId} className="flex flex-wrap items-center gap-2">
                       {l.skuCode}: recebido {fmtQty(l.qtyReceived)} · vendável {fmtQty(l.qtySaleable)} · quarentena{' '}
@@ -421,7 +430,7 @@ export function CountsPage() {
       purpose="Contagens totais, parciais ou cíclicas. Contagem cega para operadores; aprovação por outra pessoa com confirmação MFA."
       steps={['Abrir contagem', 'Contar e submeter', 'Aprovar ajustes']}
     >
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Panel title="Contagens">
           <Table
             rows={list.data ?? []}
@@ -431,12 +440,12 @@ export function CountsPage() {
                 h: 'Número',
                 c: (r) => (
                   <Button small variant="ghost" onClick={() => setOpenId(r.id!)}>
-                    {r.number}
+                    <span className="font-mono whitespace-nowrap">{r.number}</span>
                   </Button>
                 ),
               },
               { h: 'Tipo', c: (r) => r.kind },
-              { h: 'Estado', c: (r) => <Pill>{r.status}</Pill> },
+              { h: 'Estado', c: (r) => <Pill tone={docStatusTone(r.status)}>{docStatusLabel(r.status)}</Pill> },
               { h: 'Data', c: (r) => fmtDate(r.createdAt) },
             ]}
           />
@@ -476,7 +485,7 @@ export function CountsPage() {
             <Button type="submit">Abrir contagem</Button>
           </Form>
         </Panel>
-        <Panel title={d ? `Contagem ${d.number} (${d.status})` : 'Selecione uma contagem'} className="lg:col-span-2">
+        <Panel title={d ? `Contagem ${d.number} (${docStatusLabel(d.status)})` : 'Selecione uma contagem'}>
           {d && (
             <div className="space-y-3">
               {d.blind && <Notice kind="info">Contagem cega: as quantidades esperadas não são mostradas.</Notice>}

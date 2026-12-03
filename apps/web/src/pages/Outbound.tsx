@@ -22,7 +22,18 @@ import {
   useLoad,
 } from '../components/ui';
 import { useSession } from '../session';
-import { holderOptions, holderRef, loadNodes, loadSkus, nodeOptions, type Row, skuLabel, wp } from '../wms-data';
+import {
+  docStatusLabel,
+  docStatusTone,
+  holderOptions,
+  holderRef,
+  loadNodes,
+  loadSkus,
+  nodeOptions,
+  type Row,
+  skuLabel,
+  wp,
+} from '../wms-data';
 
 interface OutDoc {
   id: string;
@@ -60,7 +71,7 @@ export function OutboundPage() {
       purpose="Pedidos de saída do armazém (sem módulo de vendas): reservar, separar com leitura, embalar em volumes e expedir."
       steps={['Crie e aloque', 'Separe com leitura', 'Embale em volumes', 'Expedir (parcial permitido)']}
     >
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Panel title="Pedidos">
           {list.loading ? (
             <Loading />
@@ -73,11 +84,11 @@ export function OutboundPage() {
                   h: 'Número',
                   c: (r) => (
                     <Button small variant="ghost" onClick={() => setOpenId(r.id!)}>
-                      {r.number}
+                      <span className="font-mono whitespace-nowrap">{r.number}</span>
                     </Button>
                   ),
                 },
-                { h: 'Estado', c: (r) => <Pill tone={r.status === 'CLOSED' ? 'ok' : 'warn'}>{r.status}</Pill> },
+                { h: 'Estado', c: (r) => <Pill tone={docStatusTone(r.status)}>{docStatusLabel(r.status)}</Pill> },
                 { h: 'Exp./Ped.', c: (r) => `${fmtQty(r.qtyDispatched)} / ${fmtQty(r.qtyRequested)}`, num: true },
               ]}
             />
@@ -126,7 +137,7 @@ export function OutboundPage() {
             </Form>
           )}
         </Panel>
-        <Panel title={d ? `Pedido ${d.number} (${d.status})` : 'Selecione um pedido'} className="lg:col-span-2">
+        <Panel title={d ? `Pedido ${d.number} (${docStatusLabel(d.status)})` : 'Selecione um pedido'}>
           {d && (
             <div className="space-y-4">
               {d.recipientContact && <p className="text-sm">Entrega: {d.recipientContact}</p>}

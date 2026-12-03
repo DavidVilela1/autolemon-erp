@@ -1,8 +1,7 @@
 /*
  * AutoLemon ERP design tokens (owning module: web). See docs/DESIGN_SYSTEM.md.
- * Owner's interface template (2026-12-02): warm paper background, near-black ink and sidebar,
- * lemon #E9FF36 as the only accent, Arial text, Liberation Mono for references and breadcrumbs,
- * square corners. Token names are kept from v0.6 ("teal" = action colour, now ink).
+ * Owner's template colours (2026-12-02) with the owner's "modern and techy" request (2026-12-03):
+ * Geist / Geist Mono (self-hosted), soft radii, short eased transitions, reduced motion respected. Token names are kept from v0.6 ("teal" = action colour, now ink).
  * All text/background pairs below meet WCAG 2.2 AA (4.5:1) — verified ratios in the doc.
  */
 @import 'tailwindcss';
@@ -23,14 +22,66 @@
   --color-danger-soft: #fbe9e7;
   --color-ok: #1f6b3a;
   --color-ok-soft: #e4f2e8;
-  --font-sans: Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif;
-  --font-mono: 'Liberation Mono', Consolas, 'Courier New', monospace;
-  /* Square corners everywhere (template). */
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
+  /* Self-hosted variable fonts (bundled by Vite, so CSP font-src 'self' holds). */
+  --font-sans: 'Geist Variable', Arial, 'Liberation Sans', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Liberation Mono', Consolas, monospace;
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.28s var(--ease-out-quint) both;
+  --animate-pop: pop 0.22s var(--ease-out-quint) both;
+  --animate-fade: fade 0.2s ease-out both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Interactive feedback: every control eases its colours, borders and shadows. */
+a,
+button,
+input,
+select,
+textarea,
+summary,
+tr {
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s var(--ease-out-quint);
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-lemon) 75%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 html,
@@ -55,6 +106,13 @@ body {
   height: 6px;
   background: var(--color-ink);
   clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  animation: draw 0.6s var(--ease-out-quint) both;
+  transform-origin: left;
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .num {

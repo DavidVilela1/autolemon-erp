@@ -6,7 +6,9 @@
  * exit, equivalences (ADR-0036).
  * @module web/pages
  */
+import { Boxes, Euro, Link2, MapPin, Package, Search, Warehouse, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api, fmtDate, fmtMoney, fmtQty } from '../api';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, Select, Table, useAction, useLoad } from '../components/ui';
 import { useSession } from '../session';
@@ -56,11 +58,21 @@ const KIND: Record<Hit['kind'], { pt: string; href: string }> = {
   container: { pt: 'Caixa', href: '#/estrutura' },
 };
 
-const AVAILABILITY: Record<Availability, { pt: string; tone: 'ok' | 'warn' | 'danger' }> = {
-  EM_STOCK: { pt: 'Em stock', tone: 'ok' },
-  STOCK_BAIXO: { pt: 'Stock baixo', tone: 'warn' },
-  SEM_STOCK: { pt: 'Sem stock', tone: 'danger' },
+const AVAILABILITY: Record<Availability, { pt: string; mark: string }> = {
+  EM_STOCK: { pt: 'Em stock', mark: 'bg-ok' },
+  STOCK_BAIXO: { pt: 'Stock baixo', mark: 'bg-lemon ring-1 ring-ink' },
+  SEM_STOCK: { pt: 'Sem stock', mark: 'bg-danger' },
 };
+
+/** Availability as a square marker plus text (the text carries the meaning; colour only helps). */
+function AvailabilityMark({ value }: { value: Availability }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-full ${AVAILABILITY[value].mark}`} />
+      {AVAILABILITY[value].pt}
+    </span>
+  );
+}
 
 /** Waits until typing pauses before searching. */
 function useDebounced<T>(value: T, ms = 250): T {
@@ -103,9 +115,7 @@ export function StockPage() {
       <div className="space-y-3">
         <label className="relative block">
           <span className="sr-only">Pesquisar referência, descrição ou código de barras</span>
-          <svg aria-hidden="true" className="absolute top-1/2 left-5 -translate-y-1/2" width="29" height="29" viewBox="0 0 32 32">
-            <path d="M8 3H18L23 8V17L18 22H8L3 17V8Z M21 21L29 29" fill="none" stroke="currentColor" strokeWidth="2.4" />
-          </svg>
+          <Search aria-hidden="true" size={24} className="absolute top-1/2 left-5 -translate-y-1/2 text-ink-soft" />
           <input
             type="search"
             value={q}
@@ -113,7 +123,7 @@ export function StockPage() {
             maxLength={60}
             autoComplete="off"
             placeholder="Pesquisar referência, descrição ou código de barras"
-            className="h-16 w-full border border-line bg-surface pr-4 pl-16 text-xl placeholder:text-ink-soft"
+            className="h-16 w-full rounded-lg border border-line bg-surface pr-4 pl-14 text-xl shadow-[0_1px_2px_rgba(16,18,24,0.04)] placeholder:text-ink-soft hover:border-line-strong"
           />
         </label>
         <div className="grid gap-2 md:grid-cols-3">
@@ -142,6 +152,12 @@ export function StockPage() {
             ]}
           />
         </div>
+        {articles.data && (
+          <p className="text-sm text-ink-soft" aria-live="polite">
+            {articles.data.length === 1 ? '1 artigo' : `${articles.data.length} artigos`}
+            {articles.data.length >= 100 && ' — os primeiros 100; refine a pesquisa para ver outros'}
+          </p>
+        )}
         {articles.loading && !articles.data ? (
           <Loading />
         ) : (
@@ -155,19 +171,16 @@ export function StockPage() {
                 h: 'Referência',
                 c: (r) => (
                   <div>
-                    <Button variant="ghost" small onClick={() => setOpen(r.id)}>
-                      <span className="font-mono">{r.code}</span>
-                    </Button>
-                    <div className="px-2 text-xs text-ink-soft">{r.brand}</div>
+                    <button type="button" className="font-mono font-bold underline-offset-4 hover:underline" onClick={() => setOpen(r.id)}>
+                      {r.code}
+                    </button>
+                    <div className="text-xs text-ink-soft">{r.brand}</div>
                   </div>
                 ),
               },
               { h: 'Descrição', c: (r) => r.description },
-              { h: 'Stock', c: (r) => <strong>{fmtQty(r.available)}</strong>, num: true },
-              {
-                h: 'Disponibilidade',
-                c: (r) => <Pill tone={AVAILABILITY[r.availability].tone}>{AVAILABILITY[r.availability].pt}</Pill>,
-              },
+              { h: 'Stock', c: (r) => <span className="text-lg font-bold">{fmtQty(r.available)}</span>, num: true },
+              { h: 'Disponibilidade', c: (r) => <AvailabilityMark value={r.availability} /> },
             ]}
           />
         )}
@@ -263,31 +276,73 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
   useEffect(() => box.current?.focus(), []); // keyboard and screen-reader users land in the window
   const movement = (m: WarehouseStock['lastEntry']) =>
     m ? `${fmtDate(m.at)} · ${MOVEMENT_PT[m.type] ?? m.type} · ${fmtQty(m.qty.replace('-', ''))}` : '—';
-  return (
+  // Portal: the animated page wrapper (transform) would otherwise become the containing block of this fixed overlay.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-title"
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/50 p-4"
+      className="fixed inset-0 z-40 flex animate-fade items-start justify-center overflow-y-auto bg-ink/45 p-4 backdrop-blur-sm"
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
-      <div ref={box} tabIndex={-1} className="w-full max-w-5xl rounded-md bg-surface p-5 shadow-lg outline-none">
-        <div className="mb-3 flex items-start justify-between gap-4">
-          <div>
-            <h2 id="product-title" className="text-lg font-semibold">
-              <span className="font-mono">{d?.code ?? '…'}</span> · {d?.brand}
+      <div ref={box} tabIndex={-1} className="w-full max-w-5xl animate-pop overflow-hidden rounded-xl bg-surface shadow-2xl outline-none">
+        <header className="on-dark flex items-start justify-between gap-4 bg-ink px-6 py-5 text-white">
+          <div className="min-w-0">
+            <h2 id="product-title" className="font-mono text-3xl font-semibold tracking-tight">
+              {d?.code ?? '…'}
             </h2>
-            <p className="text-sm text-ink-soft">{d?.description}</p>
+            <p className="mt-1 text-white/80">
+              <span className="font-bold text-white">{d?.brand}</span>
+              {d && ` — ${d.description}`}
+            </p>
           </div>
-          <Button variant="secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/30 px-3 py-1.5 hover:border-lemon hover:text-lemon"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" size={16} />
             Fechar
-          </Button>
-        </div>
+          </button>
+        </header>
         {!d || !s ? (
-          <Loading />
+          <div className="p-6">
+            <Loading />
+          </div>
         ) : (
-          <div className="grid gap-4">
+          <div className="grid gap-6 p-6">
+            <div className="grid gap-4 border-b border-line pb-5 sm:grid-cols-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+                  <MapPin aria-hidden="true" size={15} /> Disponível em {activeWh!.code}
+                </p>
+                <p className="text-5xl leading-tight font-bold">{fmtQty(s.available)}</p>
+                <AvailabilityMark value={s.availability} />
+                {s.minQty && <span className="ml-3 text-sm text-ink-soft">mínimo {fmtQty(s.minQty)}</span>}
+              </div>
+              <div>
+                <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+                  <Warehouse aria-hidden="true" size={15} /> Todos os armazéns
+                </p>
+                <p className="text-5xl leading-tight font-bold">
+                  {fmtQty(String(s.warehouses.reduce((t, w) => t + Number(w.available), 0)))}
+                </p>
+                <p className="text-sm text-ink-soft">livres em {s.warehouses.length} armazéns</p>
+              </div>
+              {admin && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+                    <Euro aria-hidden="true" size={15} /> Preço de venda c/ IVA
+                  </p>
+                  <p className="text-5xl leading-tight font-bold">{fmtMoney(d.salePriceWithVat)}</p>
+                  <p className="text-sm text-ink-soft">{d.salePrice ? `${fmtMoney(d.salePrice)} s/ IVA` : 'Sem margem ou sem custo'}</p>
+                </div>
+              )}
+            </div>
             <section aria-label="Dados do artigo">
+              <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                <Package aria-hidden="true" size={17} /> Artigo
+              </h3>
               <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
                 <Item label="Família">{d.parentFamilyName ? `${d.parentFamilyName} › ${d.familyName}` : (d.familyName ?? '—')}</Item>
                 <Item label="Referência 2">{d.ref2 ?? '—'}</Item>
@@ -300,7 +355,10 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
               </dl>
             </section>
             {admin && (
-              <section aria-label="Custos e preços" className="rounded border border-line p-3">
+              <section aria-label="Custos e preços">
+                <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                  <Euro aria-hidden="true" size={17} /> Custos e preços
+                </h3>
                 <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
                   <Item label="Custo s/ IVA">{fmtMoney(d.lastCost, 4)}</Item>
                   <Item label="Custo c/ IVA">{fmtMoney(d.lastCostWithVat, 4)}</Item>
@@ -311,11 +369,11 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
               </section>
             )}
             <section aria-label={`Stock em ${activeWh!.code}`}>
-              <h3 className="mb-1 text-sm font-semibold">Stock em {activeWh!.code}</h3>
+              <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                <Boxes aria-hidden="true" size={17} /> Stock em {activeWh!.code}
+              </h3>
               <dl className="mb-2 grid grid-cols-2 gap-3 text-sm md:grid-cols-6">
-                <Item label="Disponível">
-                  {fmtQty(s.available)} <Pill tone={AVAILABILITY[s.availability].tone}>{AVAILABILITY[s.availability].pt}</Pill>
-                </Item>
+                <Item label="Quantidade total">{fmtQty(s.onHand)}</Item>
                 <Item label="Stock mínimo">{fmtQty(s.minQty)}</Item>
                 <Item label="Reservado">{fmtQty(s.reserved)}</Item>
                 <Item label="Por arrumar">{fmtQty(s.received)}</Item>
@@ -323,9 +381,7 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
                 <Item label="Separado">{fmtQty(s.picked)}</Item>
               </dl>
               <details>
-                <summary className="cursor-pointer text-sm font-medium">
-                  Quantidade total {fmtQty(s.onHand)} — por localização ({(positions.data ?? []).length})
-                </summary>
+                <summary className="cursor-pointer text-sm font-medium">Ver por localização ({(positions.data ?? []).length})</summary>
                 <Table
                   rows={positions.data ?? []}
                   rowKey={(r) => r.id!}
@@ -496,7 +552,9 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
             {a.message && <Notice kind="ok">{a.message}</Notice>}
             <div className="grid gap-4 lg:grid-cols-2">
               <section aria-label="Outros armazéns">
-                <h3 className="mb-1 text-sm font-semibold">Todos os armazéns</h3>
+                <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                  <Warehouse aria-hidden="true" size={17} /> Todos os armazéns
+                </h3>
                 <Table
                   rows={s.warehouses}
                   rowKey={(w) => w.warehouseId}
@@ -508,7 +566,9 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
                 />
               </section>
               <section aria-label="Equivalências">
-                <h3 className="mb-1 text-sm font-semibold">Equivalências</h3>
+                <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                  <Link2 aria-hidden="true" size={17} /> Equivalências
+                </h3>
                 <Table
                   rows={d.equivalences}
                   rowKey={(e) => e.id}
@@ -529,6 +589,7 @@ function ProductWindow({ skuId, onClose }: { skuId: string; onClose: () => void 
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

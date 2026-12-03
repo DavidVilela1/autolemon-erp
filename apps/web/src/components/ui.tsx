@@ -26,15 +26,16 @@ export function Page({
     <section aria-labelledby="page-title" className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-3xl">
-          <h1 id="page-title" className="text-5xl font-bold tracking-tight uppercase">
+          <h1 id="page-title" className="text-5xl font-bold tracking-[-0.03em] uppercase">
             {title}
           </h1>
           <p className="mt-2 text-ink-soft">{purpose}</p>
           {steps && (
-            <ol className="mt-1 flex flex-wrap gap-x-4 text-sm text-ink-soft">
+            <ol className="mt-3 flex flex-wrap gap-2 text-sm text-ink-soft">
               {steps.map((s, i) => (
-                <li key={s}>
-                  <span className="font-semibold text-teal">{i + 1}.</span> {s}
+                <li key={s} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1">
+                  <span className="inline-grid h-5 w-5 place-items-center rounded-full bg-ink font-mono text-xs text-white">{i + 1}</span>
+                  {s}
                 </li>
               ))}
             </ol>
@@ -51,8 +52,8 @@ export function Page({
 /** Card / panel. */
 export function Panel({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-md border border-line bg-surface p-4 ${className}`}>
-      {title && <h2 className="mb-3 text-base font-semibold">{title}</h2>}
+    <div className={`animate-rise rounded-lg border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,18,24,0.04)] ${className}`}>
+      {title && <h2 className="mb-3 text-base font-semibold tracking-tight">{title}</h2>}
       {children}
     </div>
   );
@@ -75,17 +76,17 @@ export function Button({
   small?: boolean;
 }) {
   const v = {
-    primary: 'bg-teal text-white hover:bg-teal-dark border-teal',
-    secondary: 'bg-surface text-ink border-line hover:bg-paper',
-    danger: 'bg-danger text-white border-danger hover:opacity-90',
-    ghost: 'bg-transparent text-teal border-transparent hover:underline',
+    primary: 'bg-teal text-white border-teal hover:bg-teal-dark hover:shadow-[0_4px_14px_-4px_rgba(16,18,24,0.5)] hover:-translate-y-px',
+    secondary: 'bg-surface text-ink border-line hover:border-ink hover:-translate-y-px hover:shadow-sm',
+    danger: 'bg-danger text-white border-danger hover:opacity-90 hover:-translate-y-px',
+    ghost: 'bg-transparent text-teal border-transparent hover:underline underline-offset-4',
   }[variant];
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`${v} ${small ? 'px-2 py-1 text-sm' : 'px-3 py-2'} rounded border font-medium disabled:cursor-not-allowed disabled:opacity-50`}
+      className={`${v} ${small ? 'px-2 py-1 text-sm' : 'px-3 py-2'} inline-flex items-center justify-center gap-1.5 rounded-md border font-medium active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none`}
     >
       {children}
     </button>
@@ -136,7 +137,7 @@ export function Field({
         inputMode={inputMode}
         maxLength={maxLength ?? 200}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded border border-line-strong bg-surface px-2 py-1.5 text-base"
+        className="rounded-md border border-line-strong bg-surface px-2.5 py-2 text-base hover:border-ink"
         aria-describedby={hint ? `${id}-hint` : undefined}
       />
       {hint && (
@@ -173,7 +174,7 @@ export function Select({
         value={value}
         required={required}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded border border-line-strong bg-surface px-2 py-1.5 text-base"
+        className="rounded-md border border-line-strong bg-surface px-2.5 py-2 text-base hover:border-ink"
       >
         {!options.some((o) => o.value === '') && <option value="">— escolher —</option>}
         {options.map((o) => (
@@ -280,7 +281,12 @@ export function Table<T>({
   if (!rows.length) return <p className="text-sm text-ink-soft">{empty}</p>;
   return (
     // Focusable so keyboard users can scroll wide tables horizontally (WCAG 2.1.1).
-    <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-teal" tabIndex={0} role="region" aria-label="Tabela">
+    <div
+      className="overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-teal"
+      tabIndex={0}
+      role="region"
+      aria-label="Tabela"
+    >
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-ink text-left text-white">
@@ -295,7 +301,7 @@ export function Table<T>({
           {rows.map((r) => (
             <tr
               key={rowKey(r)}
-              className={`border-b border-line last:border-0 hover:bg-paper ${onRowClick ? 'cursor-pointer' : ''}`}
+              className={`border-b border-line last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-surface' : 'hover:bg-paper'}`}
               onClick={onRowClick && (() => onRowClick(r))}
             >
               {cols.map((c) => (
@@ -391,5 +397,5 @@ export function Pill({ children, tone = 'neutral' }: { children: ReactNode; tone
     warn: 'bg-lemon-soft text-ink',
     danger: 'bg-danger-soft text-danger',
   }[tone];
-  return <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${cls}`}>{children}</span>;
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{children}</span>;
 }
