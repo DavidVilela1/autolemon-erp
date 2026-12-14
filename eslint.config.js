@@ -74,7 +74,7 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { regex: '(^|/)wms/', message: 'Platform code must not depend on business modules (use domain events).' },
+            { regex: '(^|/)(wms|sales)/', message: 'Platform code must not depend on business modules (use domain events).' },
             { regex: '(^|/)http/', message: 'Only the HTTP layer may depend on itself; services are transport-agnostic.' },
           ],
         },
@@ -93,6 +93,29 @@ export default tseslint.config(
             {
               regex: '(^|/)platform/(?!authz/|audit/|crypto/)',
               message: 'WMS may only use platform authz, audit and crypto (no auth/admin/tenant internals).',
+            },
+            { regex: '(^|/)sales/', message: 'The WMS does not depend on Sales (Sales uses WMS services).' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/api/src/sales/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '(^|/)http/', message: 'Sales services are transport-agnostic.' },
+            {
+              regex: '(^|/)platform/(?!authz/|audit/|crypto/)',
+              message: 'Sales may only use platform authz, audit and crypto (no auth/admin/tenant internals).',
+            },
+            {
+              regex: '(^|/)wms/(?!\\w+\\.service\\.js$)',
+              message: 'Sales uses WMS application services only (never inventory internals or WMS tables).',
             },
           ],
         },

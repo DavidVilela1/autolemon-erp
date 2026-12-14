@@ -24,6 +24,7 @@ import { SecurityMonitor } from './platform/monitoring/security-monitor.js';
 import { SystemOverview } from './platform/monitoring/system-overview.js';
 import { SecuritySignals } from './platform/audit/security-signals.js';
 import { configureBreachedCorpus } from './platform/auth/breached-corpus.js';
+import { SalesService } from './sales/sales.service.js';
 import { CountService } from './wms/count.service.js';
 import { WmsDashboard } from './wms/dashboard.service.js';
 import { InboundService } from './wms/inbound.service.js';
@@ -71,6 +72,8 @@ export interface Services {
   counts: CountService;
   replenishment: ReplenishmentService;
   reports: ReportService;
+  /** Sales module (its routes exist only when `sales` is enabled). */
+  sales: SalesService;
 }
 
 /** Selects the key provider; local-dev is refused in production by loadConfig. */
@@ -93,6 +96,9 @@ export function buildServices(cfg: AppConfig): Services {
   const step = cfg.STEP_UP_MINUTES;
   const monitor = new SecurityMonitor(database, audit, cfg);
   const metrics = new RequestMetrics();
+  const skus = new SkuService(database, audit);
+  const stock = new StockService(runner, audit, step);
+  const outbound = new OutboundService(runner, crypto);
   return {
     cfg,
     modules,
@@ -111,14 +117,15 @@ export function buildServices(cfg: AppConfig): Services {
     system: new SystemOverview(database, metrics, monitor),
     wmsDashboard: new WmsDashboard(database),
     topology: new TopologyService(runner),
-    skus: new SkuService(database, audit),
-    stock: new StockService(runner, audit, step),
+    skus,
+    stock,
     inbound: new InboundService(runner),
-    outbound: new OutboundService(runner, crypto),
+    outbound,
     transfers: new TransferService(runner, database, audit),
     returns: new ReturnsService(runner),
     counts: new CountService(runner, audit, step),
     replenishment: new ReplenishmentService(runner),
     reports: new ReportService(runner, database, audit, step),
+    sales: new SalesService(database, crypto, skus, stock, outbound),
   };
 }

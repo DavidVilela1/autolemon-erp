@@ -130,6 +130,7 @@ const DOC_STATUS: Record<string, [string, 'ok' | 'warn' | 'neutral']> = {
   INSPECTION: ['Em inspeção', 'warn'],
   SUBMITTED: ['Submetida', 'warn'],
   APPROVED: ['Aprovada', 'ok'],
+  CONFIRMED: ['Confirmada', 'ok'],
   DONE: ['Concluída', 'ok'],
   DISPATCHED: ['Expedida', 'ok'],
   CLOSED: ['Fechada', 'ok'],

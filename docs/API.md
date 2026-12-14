@@ -1,4 +1,4 @@
-# API — AutoLemon ERP v0.6.25
+# API — AutoLemon ERP v0.6.26
 
 Owning module: platform/http. The machine-readable spec is **generated from the code**:
 `docs/api/openapi.json` (OpenAPI 3.1, 89 operations). Regenerate with
@@ -152,3 +152,29 @@ withoutMargin, suppliers, families`.
 series[]`), `system.database` (`pingMs, version, sizeMb, connections, cacheHitPct, pool`),
   `system.users` (`active, admins, invited, disabled, withoutMfa, sessions`), `system.security`
   (24 h: `loginSuccess, loginFailure, accessDenied, openAlerts, auditChain, outbox`).
+
+## Sales (v0.6.26, ADR-0038) — module `sales`, no invoicing
+
+Routes exist only with `ENABLED_MODULES` containing `sales` (default `wms,sales`). No
+Idempotency-Key header: confirm/cancel derive their WMS keys from the order.
+
+- `GET /api/sales/customers?q=&includeInactive=&limit=` (`sales.view`) → `[{ id, number, kind,
+name, taxId, discountPct, active }]`; `GET /api/sales/customers/{id}` adds `note` and the
+  decrypted `contact { phone, email, address }`.
+- `POST /api/sales/customers` / `PUT /api/sales/customers/{id}` (`sales.manage`): `{ kind:
+BUSINESS|PRIVATE, name, taxId?, contact?, discountPct?, note?, active? (PUT) }`. `taxId`: NIF
+  with a valid check digit (a leading `PT` is dropped) or an EU VAT number with its prefix; `409`
+  when another customer has it.
+- `GET /api/sales/w/{wh}/articles?q=` (`sales.view` + `wms.view`) → articles with `available`
+  (free stock here), `salePrice` and `salePriceWithVat` (null when the article has no price).
+- `GET /api/sales/w/{wh}/orders?status=&customerId=&q=` → orders with `lines, net, vat, total`
+  and `fulfilment` (WMS status, needs `wms.view`). `GET …/orders/{id}` → header, customer, lines
+  (`unitPrice, discountPct, vatPct, net, vat, total`), totals and `fulfilment { number, status,
+lines[qtyRequested, qtyAllocated, qtyPicked, qtyDispatched, qtyShort] }`.
+- `POST …/orders` `{ customerId, lines[{ skuId, qty, unitPrice?, discountPct? }], note? }` →
+  DRAFT (`400` for an article without a price and no `unitPrice`; `409 CUSTOMER_INACTIVE`).
+  `PUT …/orders/{id}/lines` replaces the lines of a DRAFT (`409 INVALID_STATE` otherwise).
+- `POST …/orders/{id}/confirm` → creates and allocates the WMS outbound request; returns
+  `{ outboundId, outboundNumber, lines[{ allocated, missing }] }`. Needs `wms.outbound.manage`
+  (`403` otherwise). `POST …/orders/{id}/cancel` → also cancels the WMS request (`409` once
+  picked).

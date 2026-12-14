@@ -76,7 +76,7 @@ export interface Dashboard {
   };
 }
 
-/** ERP modules: installed ones open; the others are announced, never clickable. */
+/** ERP modules: enabled ones open; the others are shown as not active, never clickable. */
 const MODULES = [
   {
     id: 'wms',
@@ -89,8 +89,8 @@ const MODULES = [
     id: 'sales',
     name: 'Vendas',
     icon: ShoppingCart,
-    href: null,
-    text: 'Clientes, orçamentos, encomendas e vendas ao balcão, ligadas ao stock do armazém.',
+    href: '#/vendas',
+    text: 'Clientes e encomendas internas que reservam stock no armazém. Sem faturação (módulo próprio, mais tarde).',
   },
 ] as const;
 
@@ -291,7 +291,7 @@ function Modules({ d }: { d: Dashboard }) {
               <span className="flex h-9 w-9 items-center justify-center rounded-md bg-ink text-lemon" aria-hidden="true">
                 <m.icon size={18} strokeWidth={1.8} />
               </span>
-              {installed ? <Pill tone="ok">Ativo · v{installed.version}</Pill> : <Pill>Em desenvolvimento</Pill>}
+              {installed ? <Pill tone="ok">Ativo · v{installed.version}</Pill> : <Pill>Não ativo</Pill>}
             </div>
             <p className="mt-3 text-[15px] font-semibold">{m.name}</p>
             <p id={`mod-${m.id}`} className="mt-0.5 text-[13px] text-ink-soft">

@@ -44,7 +44,7 @@ describe('Administrator dashboard', () => {
 
   it('values stock at the last cost and flags articles under their minimum, per warehouse', async () => {
     const d = ok(await A.admin.get('/api/admin/dashboard'));
-    expect(d.modules.map((m: { id: string }) => m.id)).toEqual(['wms']);
+    expect(d.modules.map((m: { id: string }) => m.id)).toEqual(['wms', 'sales']);
     const [w1, w2] = d.wms.warehouses;
     // 5 units received at 10,50 € sit in the receiving dock (receipt still open): on hand, valued, not yet free.
     expect(w1).toMatchObject({ code: 'W1', articles: 1, units: '5.000', value: '52.50', withoutCost: 0, low: 0, out: 1 });

@@ -29,6 +29,8 @@ const STAFF_PERMS = [
   'wms.inbound.manage',
   'wms.report',
   'wms.export',
+  'sales.view',
+  'sales.manage',
 ];
 
 interface UserRow {

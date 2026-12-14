@@ -3,9 +3,9 @@
  * @module platform/modules
  *
  * Modules are compiled into the application and reviewed like any other code. ENABLED_MODULES
- * selects which optional modules start; unknown names fail startup (fail closed). In v0.5 only
- * the WMS exists, so the system always runs in WMS-only mode: Sales, Purchasing, Accounting and
- * CRM are NOT installed. Future modules integrate through WMS application-service APIs and
+ * selects which optional modules start; unknown names fail startup (fail closed). The WMS is the
+ * core; Sales (v0.6.26, no invoicing) is optional and requires it, so the WMS still runs alone
+ * (`ENABLED_MODULES=wms`). Invoicing, Purchasing, Accounting and CRM are NOT installed. Future modules integrate through WMS application-service APIs and
  * outbox events only — never by writing WMS tables (see docs/EXTENDING_AUTOLEMON.md).
  */
 
@@ -26,7 +26,7 @@ export interface ModuleDescriptor {
 export const INSTALLED_MODULES: readonly ModuleDescriptor[] = [
   {
     id: 'wms',
-    version: '0.6.25',
+    version: '0.6.26',
     description: 'Autonomous Warehouse Management System',
     requires: [],
     core: true,
@@ -47,10 +47,18 @@ export const INSTALLED_MODULES: readonly ModuleDescriptor[] = [
       'wms.count.approved',
     ],
   },
+  {
+    id: 'sales',
+    version: '0.6.26',
+    description: 'Sales: customers and internal sales orders (no invoicing)',
+    requires: ['wms'],
+    core: false,
+    publishes: [],
+  },
 ];
 
 /** Known optional business modules that are intentionally NOT part of this build. */
-export const NOT_INSTALLED = ['sales', 'purchasing', 'accounting', 'crm', 'catalog'] as const;
+export const NOT_INSTALLED = ['invoicing', 'purchasing', 'accounting', 'crm', 'catalog'] as const;
 
 /**
  * Resolves ENABLED_MODULES into descriptors. Core modules are always included.

@@ -14,6 +14,7 @@ import { z } from 'zod';
 import * as C from '@autolemon/contracts';
 import { AdminController } from '../http/admin.controller.js';
 import { AuthController } from '../http/auth.controller.js';
+import { SalesController } from '../http/sales.controller.js';
 import { WmsCompanyController, WmsWarehouseController } from '../http/wms.controller.js';
 import { PUBLIC_ROUTE } from '../http/http-util.js';
 
@@ -37,6 +38,10 @@ const BODIES: Record<string, z.ZodType> = {
   'AdminController.mfaReset': C.IdentityVerificationInput,
   'AdminController.passwordReset': C.IdentityVerificationInput,
   'AdminController.acknowledgeAlert': C.AcknowledgeAlertInput,
+  'SalesController.createCustomer': C.CreateCustomerInput,
+  'SalesController.updateCustomer': C.UpdateCustomerInput,
+  'SalesController.createOrder': C.CreateSalesOrderInput,
+  'SalesController.replaceLines': C.ReplaceSalesLinesInput,
   'WmsCompanyController.createSku': C.CreateSkuInput,
   'WmsCompanyController.updateSku': C.UpdateSkuInput,
   'WmsCompanyController.minStock': C.MinStockInput,
@@ -84,7 +89,7 @@ const METHODS = ['get', 'post', 'put', 'delete', 'patch', 'all', 'options', 'hea
 /** Builds the OpenAPI 3.1 document. */
 export function buildOpenApi(): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {};
-  for (const ctrl of [AuthController, AdminController, WmsCompanyController, WmsWarehouseController]) {
+  for (const ctrl of [AuthController, AdminController, WmsCompanyController, WmsWarehouseController, SalesController]) {
     const base = String(Reflect.getMetadata('path', ctrl) ?? '');
     for (const name of Object.getOwnPropertyNames(ctrl.prototype)) {
       const fn = (ctrl.prototype as unknown as Record<string, unknown>)[name];
@@ -146,7 +151,7 @@ export function buildOpenApi(): Record<string, unknown> {
     openapi: '3.1.0',
     info: {
       title: 'AutoLemon ERP API (platform + autonomous WMS)',
-      version: '0.6.25',
+      version: '0.6.26',
       description:
         'Cookie-session API. All writes require X-Requested-With: autolemon and X-CSRF-Token; WMS commands require Idempotency-Key. Generated from code — see docs/API.md.',
     },

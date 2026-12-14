@@ -1,4 +1,4 @@
-# AutoLemon ERP — v0.6.25 (WMS)
+# AutoLemon ERP — v0.6.26 (WMS)
 
 Secure TypeScript ERP foundation with a **fully autonomous Warehouse Management System** for
 automotive-parts shops and distributors in Portugal (UI in pt-PT). Modular monolith: NestJS 12 +
@@ -19,7 +19,11 @@ Fastify API, React 19 SPA, PostgreSQL.
   security (password change, own sessions, passkeys, recovery codes), opaque sessions with CSRF
   protection, step-up for sensitive actions, bounded data-retention purge, AES-256-GCM field encryption with per-tenant keys and
   rotation, hash-chained security audit log, idempotent commands, transactional outbox,
-  WMS-only module registry.
+  module registry (WMS core; Sales optional via `ENABLED_MODULES`); administrator home with the
+  module menu and a company dashboard (ADR-0037).
+- **Sales (first slice, ADR-0038):** customers (NIF check, encrypted contacts, usual discount)
+  and **internal** sales orders that price lines from the article and reserve stock by creating
+  a WMS outbound request. No invoicing and no documents to hand to customers.
 - **WMS:** warehouse topology (zones → aisles → racks → shelves → bins, direct locations,
   staging/inspection/quarantine/dispatch) and movable boxes; unlimited stock positions per SKU;
   append-only ledger; reservations; receiving (expected/unplanned, partial, shortages, damage);
@@ -35,8 +39,8 @@ Fastify API, React 19 SPA, PostgreSQL.
 
 ## Quick start
 
-Release archive: `AutoLemon-ERP-v0.6.25-WMS.zip` (root folder `autolemon-erp/`, SHA-256 in
-`AutoLemon-ERP-v0.6.25-WMS.zip.sha256`).
+Release archive: `AutoLemon-ERP-v0.6.26-WMS.zip` (root folder `autolemon-erp/`, SHA-256 in
+`AutoLemon-ERP-v0.6.26-WMS.zip.sha256`).
 
 Prerequisites: Node.js ≥ 22.12 (Node 26 LTS recommended; verified on 22.23.4), pnpm **12.18.0**,
 Docker (Engine/Desktop) for PostgreSQL 18. Full commands for macOS/Linux and Windows PowerShell:
@@ -82,7 +86,8 @@ Start with `docs/ARCHITECTURE.md`, then `docs/WMS_STATE_MACHINES.md`, `docs/DATA
 
 ## Not in scope of v0.6
 
-Sales, purchasing, accounting/invoicing, SAF-T, TecDoc, CRM, supplier integrations, legally
+Invoicing (and customer-facing quotes/order notes, which Portuguese law treats like invoices:
+certified software), purchasing, accounting, SAF-T, TecDoc, CRM, supplier integrations, legally
 compliant Portuguese transport documents (the internal dispatch note says so explicitly).
 
 License: proprietary (UNLICENSED). Synthetic data only.

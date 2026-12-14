@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.25",
+  "version": "0.6.26",
   "updatedAt": "2026-12-14",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
@@ -199,7 +199,7 @@
       "evidence": [
         "tests/integration/acceptance.test.ts #12"
       ],
-      "verifiedAt": "2026-11-10",
+      "verifiedAt": "2026-12-14",
       "reviewer": "Claude (AI developer, self-verification) — independent human reviewer: not assigned",
       "status": "PASS",
       "openAction": "—"

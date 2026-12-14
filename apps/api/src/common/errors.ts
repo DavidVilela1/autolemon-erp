@@ -112,6 +112,7 @@ export function translatePgError(err: unknown): DomainError | undefined {
       if (e.constraint === 'skus_ref2') return new Conflict('Esta Referência 2 já está noutro artigo', 'DUPLICATE');
       if (e.constraint?.startsWith('sku_families_')) return new Conflict('Já existe uma família com este nome', 'DUPLICATE');
       if (e.constraint === 'suppliers_company_id_name_norm_key') return new Conflict('Já existe um fornecedor com este nome', 'DUPLICATE');
+      if (e.constraint === 'customers_tax_id') return new Conflict('Já existe um cliente com este NIF', 'DUPLICATE');
       return new Conflict('Já existe um registo com este código ou número', 'DUPLICATE');
     case '23514':
       // Named database rules with their own user-facing meaning (migration 0007).

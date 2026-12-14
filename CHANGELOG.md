@@ -2,6 +2,36 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.26-WMS] — 2026-12-14
+
+Owner request: "keep developing the sales module" (no invoicing). First Sales slice: customers
+and **internal** sales orders that reserve stock through the WMS (ADR-0038). Customer-facing
+quotes/order notes are deliberately absent: in Portugal they must come from certified software,
+like invoices. Migration **0016** (additive). Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Added
+
+- Module `sales` (requires `wms`; on by default, `ENABLED_MODULES=wms,sales`; with `wms` alone
+  its routes are absent). Permissions `sales.view`, `sales.manage`.
+- **Customers**: number, business/private, NIF with check digit (or EU VAT number), encrypted
+  phone/e-mail/address, usual discount, note, active; search by name, number or NIF.
+- **Internal orders** per warehouse: article lookup with free stock and price; lines priced from
+  the article's sale price (or typed) with the customer's discount by default; net, IVA 23 % and
+  totals; draft → confirm → the WMS outbound request is created and stock reserved (idempotent,
+  also under concurrent confirms) → cancel releases it. Progress (reserved, dispatched) from the
+  WMS on the order.
+- Web: Vendas layout (Encomendas, Clientes); module menu and home open it; staff with both
+  modules switch in the sidebar. Seed: two customers and one draft order.
+- Tests: `sales.test.ts` (5), contract tests (NIF, discount, order), module-boundary rules for
+  Sales; e2e creates a customer and an order and confirms it; the accessibility sweep covers
+  Vendas.
+
+### Changed
+
+- Acceptance suite runs with `ENABLED_MODULES=wms` (gate F-13: WMS alone).
+- `.env.example`: `ENABLED_MODULES=wms,sales`. **Existing `.env` files keep `wms`** — change that
+  line to see Vendas in `pnpm dev`.
+
 ## [0.6.25-WMS] — 2026-12-14
 
 Owner request: start the multi-module ERP (next module: Sales, without invoicing — invoicing will

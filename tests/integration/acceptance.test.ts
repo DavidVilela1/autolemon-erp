@@ -23,7 +23,7 @@ const summaryFor = async (c: Client, wh: string) => {
 const positions = async (c: Client, wh: string) => ok(await c.get(`/api/wms/w/${wh}/stock?skuId=${sku}`)) as Array<Record<string, string>>;
 
 beforeAll(async () => {
-  t = await startApp();
+  t = await startApp({ ENABLED_MODULES: 'wms' }); // gate F-13: the whole WMS workflow with every other module off
 });
 afterAll(async () => {
   await t?.close();
@@ -312,11 +312,13 @@ describe('Acceptance: autonomous WMS end-to-end (real Postgres)', () => {
     expect((await summaryFor(portoStaff, porto))?.onHand).toBe('12.000');
   });
 
-  it('12. runs in WMS-only mode (no Sales/Purchasing/Accounting modules installed or required)', async () => {
+  it('12. runs in WMS-only mode (Sales installed but disabled; no other module required)', async () => {
     const m = ok(await A.admin.get('/api/system/modules'));
     expect(m.modules.map((x: { id: string }) => x.id)).toEqual(['wms']);
+    expect((await A.admin.get('/api/sales/customers')).status).toBe(404); // routes absent
     const { resolveModules } = await import('../../apps/api/src/platform/modules/registry.js');
-    expect(() => resolveModules('wms,sales')).toThrow(/not installed/);
+    expect(() => resolveModules('wms,invoicing')).toThrow(/not installed/);
+    expect(resolveModules('wms,sales').map((x) => x.id)).toEqual(['wms', 'sales']);
   });
 
   it('records outbox events and publishes them with no subscribers (WMS-only)', async () => {

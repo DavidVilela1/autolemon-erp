@@ -23,6 +23,8 @@ export function testConfig(overrides: Record<string, string> = {}) {
     CSRF_SECRET: randomBytes(32).toString('base64'),
     WEB_ORIGIN: 'http://localhost:5173',
     COOKIE_SECURE: 'true',
+    // Explicit so a developer .env with an older module list cannot change what tests run.
+    ENABLED_MODULES: 'wms,sales',
     ...overrides,
   } as Record<string, string>);
 }

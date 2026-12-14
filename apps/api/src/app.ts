@@ -20,6 +20,7 @@ import { AuthGuard } from './http/auth.guard.js';
 import { AllExceptionsFilter } from './http/exception.filter.js';
 import { genReqId, installHardening, loggerOptions } from './http/hardening.js';
 import type { AppRequest } from './http/http-util.js';
+import { SalesController } from './http/sales.controller.js';
 import { WmsCompanyController, WmsWarehouseController } from './http/wms.controller.js';
 
 @Module({})
@@ -28,7 +29,14 @@ class AppModule {
   static with(services: Services): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, AdminController, WmsCompanyController, WmsWarehouseController],
+      controllers: [
+        AuthController,
+        AdminController,
+        WmsCompanyController,
+        WmsWarehouseController,
+        // Optional modules: routes exist only when enabled (ENABLED_MODULES).
+        ...(services.modules.some((m) => m.id === 'sales') ? [SalesController] : []),
+      ],
       providers: [
         { provide: SERVICES, useValue: services },
         { provide: APP_GUARD, useClass: AuthGuard },

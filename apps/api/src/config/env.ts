@@ -74,7 +74,7 @@ const EnvSchema = z.object({
    */
   ADMIN_PASSKEY_REQUIRED: Bool.default(false),
   /** Comma-separated optional modules to load. WMS is always on. */
-  ENABLED_MODULES: z.string().default('wms'),
+  ENABLED_MODULES: z.string().default('wms,sales'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Disable throttling ONLY inside automated tests that hammer login deliberately. */
   AUTH_THROTTLE_ENABLED: Bool.default(true),

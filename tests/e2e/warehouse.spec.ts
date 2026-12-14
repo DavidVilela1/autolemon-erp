@@ -2,7 +2,7 @@
  * @file Browser end-to-end flow (real API + real Postgres + real browser):
  * invitation → password → TOTP enrolment → login with MFA → administrator home (module menu and
  * dashboard) → Armazém → structure → SKU → receiving by scanner → scan-verified putaway → stock
- * visible; passkey registration, sign-in and step-up with a CDP virtual authenticator; plus axe
+ * visible → Vendas: customer and internal order reserving stock; passkey registration, sign-in and step-up with a CDP virtual authenticator; plus axe
  * accessibility checks and CSP header presence.
  * @module tests/e2e
  */
@@ -57,7 +57,7 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await page.getByRole('button', { name: 'Verificar' }).click();
   // Administrators land on the ERP home: module menu + dashboard.
   await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Módulos', exact: true })).toContainText('Em desenvolvimento'); // Vendas
+  await expect(page.getByRole('region', { name: 'Módulos', exact: true }).getByRole('link')).toHaveCount(2); // Armazém, Vendas
   await expect(page.getByRole('heading', { name: 'Fluxo de mercadoria · últimos 14 dias' })).toBeVisible();
   const a11yHome = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(a11yHome.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
@@ -195,6 +195,34 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await search.fill('ZZZ-NADA');
   await expect(page.getByText('Nenhum artigo encontrado.')).toBeVisible();
 
+  // --- Sales: a customer and an internal order that reserves the stock through the WMS
+  await page.getByRole('link', { name: 'Menu principal' }).click();
+  await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Vendas' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Encomendas' })).toBeVisible();
+  await go(page, 'Clientes', 'Clientes');
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Oficina E2E');
+  await page.getByRole('textbox', { name: 'NIF' }).fill('123456780');
+  await page.getByRole('button', { name: 'Criar cliente' }).click();
+  await expect(page.getByRole('alert')).toContainText('NIF inválido'); // check digit
+  await page.getByRole('textbox', { name: 'NIF' }).fill('123456789');
+  await page.getByRole('textbox', { name: 'Desconto habitual (%)' }).fill('10');
+  await page.getByRole('button', { name: 'Criar cliente' }).click();
+  await expect(page.getByText('Cliente criado.')).toBeVisible();
+  await go(page, 'Encomendas', 'Encomendas');
+  await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Oficina E2E · NIF 123456789' });
+  await page.getByRole('textbox', { name: 'Procurar artigo' }).fill('BRK-E2E');
+  await page.getByRole('button', { name: 'Adicionar' }).click();
+  await page.getByRole('button', { name: 'Criar encomenda' }).click();
+  await expect(page.getByText('Encomenda criada em rascunho.')).toBeVisible();
+  const order = page.getByRole('region', { name: /^Encomenda ENC-/ });
+  await expect(order).toContainText('14,39'); // 13,00 − 10 % = 11,70 + IVA 2,69
+  await order.getByRole('button', { name: 'Confirmar e reservar stock' }).click();
+  await expect(page.getByText(/Encomenda confirmada/)).toBeVisible();
+  await expect(order).toContainText('Confirmada');
+  await expect(order.getByRole('columnheader', { name: 'Reservado' })).toBeVisible();
+  const a11ySales = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(a11ySales.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
   // --- logout ends the server session
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
@@ -267,9 +295,12 @@ test('passkey: register with step-up, sign in with it, step up with it (virtual 
   await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Armazém' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible();
   await sweep(13);
-  // Back to the ERP level from the module.
+  // Back to the ERP level from the module, then the Vendas module.
   await page.getByRole('link', { name: 'Menu principal' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Vendas' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Encomendas' })).toBeVisible();
+  await sweep(2);
 
   // Step-up with the passkey: regenerate recovery codes.
   await go(page, 'A minha conta', 'A minha conta');

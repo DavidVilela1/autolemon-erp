@@ -3,9 +3,9 @@
  * admins, and the step-up MFA dialog.
  * @module web
  *
- * Two layouts share the shell (ADR-0037): the ERP level for administrators (home with the module
- * menu and dashboard, plus company administration) and the Armazém module. Staff only ever see
- * the Armazém module.
+ * Layouts share the shell (ADR-0037/0038): the ERP level for administrators (home with the module
+ * menu and dashboard, plus company administration) and one per module (Armazém, Vendas when
+ * enabled). Staff see the modules their permissions allow and switch between them in the sidebar.
  *
  * Hiding navigation items is a usability aid only — the API enforces every permission and
  * warehouse scope server-side.
@@ -27,6 +27,7 @@ import {
   Package,
   PackageSearch,
   RefreshCw,
+  ReceiptText,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -35,9 +36,11 @@ import {
   Truck,
   Undo2,
   UserRound,
+  Users,
   Warehouse,
 } from 'lucide-react';
 import { Logo } from './components/Logo';
+import { api } from './api';
 import { Button, Field, Form } from './components/ui';
 import { AccountPage } from './pages/Account';
 import { AdminPage, AuditPage, SecurityPage } from './pages/Admin';
@@ -46,6 +49,7 @@ import { InboundPage, PutawayPage } from './pages/Inbound';
 import { HomePage } from './pages/Home';
 import { CountsPage, ReplenishmentPage, ReturnsPage, TransfersPage } from './pages/Operations';
 import { OutboundPage } from './pages/Outbound';
+import { CustomersPage, SalesOrdersPage } from './pages/Sales';
 import { CorrectionsPage, ReportsPage } from './pages/Reports';
 import { LabelsPage, SkusPage } from './pages/Skus';
 import { StockPage } from './pages/Stock';
@@ -57,22 +61,46 @@ interface RouteDef {
   /** Navigation icon (decorative; the label names the screen). */
   icon: LucideIcon;
   label: string;
-  /** Layout the screen belongs to: the ERP level (administrators) or the Armazém module. */
-  module: 'erp' | 'wms';
+  /** Layout the screen belongs to: the ERP level (administrators) or a module. */
+  module: 'erp' | 'wms' | 'sales';
   /** Navigation section; routes without one (the account) live in the user block. */
-  group?: 'Geral' | 'Empresa' | 'Stock' | 'Operações' | 'Análise' | 'Configuração';
+  group?: 'Geral' | 'Empresa' | 'Vendas' | 'Stock' | 'Operações' | 'Análise' | 'Configuração';
   perm?: string;
   admin?: boolean;
   render: () => ReactNode;
 }
 
 /** Order of the navigation sections. */
-const NAV_GROUPS = ['Geral', 'Empresa', 'Stock', 'Operações', 'Análise', 'Configuração'] as const;
+const NAV_GROUPS = ['Geral', 'Empresa', 'Vendas', 'Stock', 'Operações', 'Análise', 'Configuração'] as const;
+
+/** Business modules: name, home screen and the permission that opens it. */
+const MODULES = [
+  { id: 'wms', label: 'Armazém', logo: 'ERP · ARMAZÉM', href: '#/stock', perm: 'wms.view', icon: Warehouse },
+  { id: 'sales', label: 'Vendas', logo: 'ERP · VENDAS', href: '#/vendas', perm: 'sales.view', icon: ShoppingCart },
+] as const;
 
 // The first visible route is the landing screen: the home for administrators, Stock for staff.
 const ROUTES: RouteDef[] = [
   { path: '/', icon: House, module: 'erp', group: 'Geral', label: 'Início', admin: true, render: () => <HomePage /> },
   { path: '/stock', icon: PackageSearch, module: 'wms', group: 'Stock', label: 'Stock', perm: 'wms.view', render: () => <StockPage /> },
+  {
+    path: '/vendas',
+    icon: ReceiptText,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Encomendas',
+    perm: 'sales.view',
+    render: () => <SalesOrdersPage />,
+  },
+  {
+    path: '/vendas/clientes',
+    icon: Users,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Clientes',
+    perm: 'sales.view',
+    render: () => <CustomersPage />,
+  },
   {
     path: '/rececao',
     module: 'wms',
@@ -264,6 +292,14 @@ function DocumentTitle({ label }: { label?: string }) {
 export function App() {
   const path = useHashPath();
   const { session, loading, activeWh, setActiveWh, can, logout } = useSession();
+  // Enabled modules (ENABLED_MODULES on the server); the WMS is always on.
+  const [enabled, setEnabled] = useState<string[]>(['wms']);
+  useEffect(() => {
+    if (!session) return;
+    void api<{ modules: Array<{ id: string }> }>('GET', '/api/system/modules')
+      .then((r) => setEnabled(r.modules.map((m) => m.id)))
+      .catch(() => undefined);
+  }, [session]);
   const invite = /^\/convite\/([A-Za-z0-9_-]{43})$/.exec(path);
   if (invite) return <EnrollmentPage token={invite[1]!} />;
   const reset = /^\/redefinir\/([A-Za-z0-9_-]{43})$/.exec(path);
@@ -281,12 +317,15 @@ export function App() {
       </main>
     );
   }
-  const visible = ROUTES.filter((r) => (r.admin ? isAdmin : !r.perm || can(r.perm))).map((r) =>
-    r.path === '/conta' && isAdmin ? { ...r, module: 'erp' as const } : r,
-  );
+  const visible = ROUTES.filter(
+    (r) => (r.module === 'erp' || enabled.includes(r.module)) && (r.admin ? isAdmin : !r.perm || can(r.perm)),
+  ).map((r) => (r.path === '/conta' && isAdmin ? { ...r, module: 'erp' as const } : r));
   const route = visible.find((r) => r.path === path) ?? visible[0];
   const layout = route?.module ?? 'wms';
   const nav = visible.filter((r) => r.module === layout);
+  const mod = MODULES.find((m) => m.id === layout);
+  // Modules this person can open (enabled on the server and allowed by a permission).
+  const mine = MODULES.filter((m) => enabled.includes(m.id) && can(m.perm));
   return (
     <div className="flex min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only">
@@ -294,9 +333,9 @@ export function App() {
       </a>
       <aside className="on-dark no-print sticky top-0 flex h-screen w-[228px] shrink-0 flex-col bg-ink text-white">
         <div className="px-5 pt-5 pb-5">
-          <Logo label={layout === 'erp' ? 'ERP' : 'ERP · ARMAZÉM'} />
+          <Logo label={mod?.logo ?? 'ERP'} />
         </div>
-        {isAdmin && layout === 'wms' && (
+        {isAdmin && layout !== 'erp' && (
           <a
             href="#/"
             className="group mx-3 mb-3 flex h-8 items-center gap-2 rounded-md border border-white/15 px-3 text-[13px] text-white/80 hover:border-white/30 hover:text-white"
@@ -304,6 +343,20 @@ export function App() {
             <ChevronLeft aria-hidden="true" size={15} className="transition-transform duration-200 group-hover:-translate-x-0.5" />
             Menu principal
           </a>
+        )}
+        {!isAdmin && mine.length > 1 && (
+          <nav aria-label="Módulos" className="mx-3 mb-3 grid grid-cols-2 gap-1 rounded-md border border-white/15 p-1">
+            {mine.map((m) => (
+              <a
+                key={m.id}
+                href={m.href}
+                aria-current={m.id === layout ? 'page' : undefined}
+                className={`flex h-7 items-center justify-center rounded text-[13px] ${m.id === layout ? 'bg-white/10 font-medium text-lemon' : 'text-white/70 hover:text-white'}`}
+              >
+                {m.label}
+              </a>
+            ))}
+          </nav>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           <nav aria-label="Principal">
@@ -346,25 +399,30 @@ export function App() {
                 Módulos
               </p>
               <ul>
-                <li>
-                  <a
-                    href="#/stock"
-                    className="group flex h-8 items-center gap-2.5 rounded-md px-3 text-[13px] text-white/70 hover:bg-white/[0.06] hover:text-white"
-                  >
-                    <Warehouse
-                      aria-hidden="true"
-                      size={15}
-                      strokeWidth={1.8}
-                      className="shrink-0 text-white/55 transition-[color,scale] duration-200 group-hover:scale-110 group-hover:text-white"
-                    />
-                    Armazém
-                  </a>
-                </li>
-                <li className="flex h-8 items-center gap-2.5 px-3 text-[13px] text-white/55">
-                  <ShoppingCart aria-hidden="true" size={15} strokeWidth={1.8} className="shrink-0" />
-                  Vendas
-                  <span className="ml-auto rounded-full border border-white/15 px-1.5 text-[10px] leading-4">Em breve</span>
-                </li>
+                {MODULES.map((m) =>
+                  enabled.includes(m.id) ? (
+                    <li key={m.id}>
+                      <a
+                        href={m.href}
+                        className="group flex h-8 items-center gap-2.5 rounded-md px-3 text-[13px] text-white/70 hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <m.icon
+                          aria-hidden="true"
+                          size={15}
+                          strokeWidth={1.8}
+                          className="shrink-0 text-white/55 transition-[color,scale] duration-200 group-hover:scale-110 group-hover:text-white"
+                        />
+                        {m.label}
+                      </a>
+                    </li>
+                  ) : (
+                    <li key={m.id} className="flex h-8 items-center gap-2.5 px-3 text-[13px] text-white/55">
+                      <m.icon aria-hidden="true" size={15} strokeWidth={1.8} className="shrink-0" />
+                      {m.label}
+                      <span className="ml-auto rounded-full border border-white/15 px-1.5 text-[10px] leading-4">Não ativo</span>
+                    </li>
+                  ),
+                )}
               </ul>
             </nav>
           )}
@@ -430,15 +488,15 @@ export function App() {
             <li aria-hidden="true">
               <ChevronRight size={13} />
             </li>
-            {layout === 'wms' && (
+            {mod && (
               <>
                 <li>
-                  {route?.path !== '/stock' ? (
-                    <a href="#/stock" className="link-grow hover:text-ink">
-                      Armazém
+                  {`#${route?.path}` !== mod.href ? (
+                    <a href={mod.href} className="link-grow hover:text-ink">
+                      {mod.label}
                     </a>
                   ) : (
-                    'Armazém'
+                    mod.label
                   )}
                 </li>
                 <li aria-hidden="true">

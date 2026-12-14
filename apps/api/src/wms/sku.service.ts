@@ -145,6 +145,27 @@ export class SkuService {
     });
   }
 
+  /**
+   * Sale prices without IVA (null = no cost or no margin) of some articles of the caller's
+   * company, for another module that has already authorised the caller (Sales, ADR-0038). The
+   * last cost is company-wide (any warehouse's receipts), as in the article master; only the
+   * computed price leaves this method, never costs, margins or other warehouses' documents.
+   */
+  async salePrices(actor: Actor, skuIds: string[]): Promise<Map<string, string | null>> {
+    if (skuIds.length === 0) return new Map();
+    const found = await this.database.tenantTx({ companyId: actor.companyId, whScope: '*' }, (tx) =>
+      rows<{ id: string; price: string | null }>(
+        tx,
+        sql`SELECT s.id, round(lc.unit_cost * (1 + s.margin_pct / 100), 2)::text AS price FROM ${ARTICLE_FROM}
+            WHERE s.id IN (${sql.join(
+              skuIds.map((x) => sql`${x}`),
+              sql`, `,
+            )})`,
+      ),
+    );
+    return new Map(found.map((x) => [x.id, x.price]));
+  }
+
   /** Distinct brands in use (for the search filter). */
   async brands(actor: Actor) {
     requirePermission(actor, 'wms.view');

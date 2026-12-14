@@ -161,6 +161,16 @@ try {
     lines: [{ skuId: skuIds['BRK-001']!, qty: '4' }],
   });
   await s.outbound.allocate(a, portoWh, demoOut.id, key());
+  // Sales (ADR-0038): two synthetic customers and one draft internal order in Porto.
+  const garage = await s.sales.createCustomer(a, {
+    kind: 'BUSINESS',
+    name: 'Oficina Fictícia, Lda.',
+    taxId: '123456789',
+    contact: { phone: '+351 220 000 000', address: 'Rua do Exemplo 1, 4000-000 Porto' },
+    discountPct: '10',
+  });
+  await s.sales.createCustomer(a, { kind: 'PRIVATE', name: 'Cliente de Balcão' });
+  await s.sales.createOrder(a, portoWh, { customerId: garage.id, lines: [{ skuId: skuIds['BRK-001']!, qty: '2' }] });
   const porto = await s.admin.createUser(a, {
     email: 'operador.porto@demo.autolemon.test',
     displayName: 'Operador Porto',

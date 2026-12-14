@@ -1,4 +1,4 @@
-# Manual do operador e do administrador — AutoLemon WMS v0.6.25
+# Manual do operador e do administrador — AutoLemon WMS v0.6.26
 
 Módulo responsável: WMS / formação. Público: operadores de armazém, chefes de armazém e
 administradores da empresa. Este manual descreve o que a aplicação faz **hoje**; não substitui a
@@ -69,6 +69,22 @@ chefe de armazém.
 | "Existem unidades separadas ou expedidas"                    | cancelar pedido já separado          | _Retirar_ / _Anular separação_ primeiro                    |
 | "Mais de 100000 movimentos no período"                       | exportação demasiado grande          | reduza o intervalo de datas                                |
 | "A origem ainda tem stock reservado para esta transferência" | destino tentou fechar cedo           | peça à origem para expedir ou anular a transferência       |
+
+## 5a. Vendas (com a permissão _Vendas_)
+
+- **Clientes**: _Novo cliente_ → tipo, nome, NIF (verificado; estrangeiro com o prefixo do país,
+  ex.: `ESB12345678`), telefone, e-mail, morada (guardados cifrados) e _Desconto habitual_. Para
+  alterar, clique no número do cliente. Um cliente desativado não recebe encomendas.
+- **Encomendas** (no armazém ativo): escolha o cliente → _Procurar artigo_ (mostra o stock
+  disponível e o preço com IVA) → _Adicionar_ → ajuste quantidade, preço (vazio = preço do
+  artigo) e desconto (vazio = desconto do cliente) → _Criar encomenda_ (rascunho). Depois
+  _Confirmar e reservar stock_: o armazém recebe uma saída com o número da encomenda e o stock
+  fica reservado (veja _Reservado_ por linha; o que faltar não fica reservado). _Anular
+  encomenda_ liberta a reserva (não é possível depois de separada).
+- **Atenção:** a encomenda é um **documento interno**. Não a imprima nem a envie ao cliente como
+  orçamento ou nota de encomenda — em Portugal esses documentos têm de sair de um programa
+  certificado, tal como as faturas. A faturação será um módulo próprio.
+- Confirmar e anular também pedem a permissão de gerir saídas do armazém.
 
 ## 6. Administração (só Administradores)
 

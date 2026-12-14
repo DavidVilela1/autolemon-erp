@@ -20,6 +20,7 @@ const env = {
   LOCAL_DEV_KEKS: `e2e-kek:${randomBytes(32).toString('base64')}`,
   CSRF_SECRET: randomBytes(32).toString('base64'),
   LOG_LEVEL: 'warn',
+  ENABLED_MODULES: 'wms,sales',
 };
 const procs = [];
 const start = (cmd, args, cwd) => {

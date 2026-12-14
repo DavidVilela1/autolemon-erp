@@ -27,6 +27,9 @@ export const PERMISSIONS = [
   'wms.inbound.manage',
   'wms.report',
   'wms.export',
+  // Sales module (ADR-0038). Confirming an order also needs wms.outbound.manage in that warehouse.
+  'sales.view',
+  'sales.manage',
   'pii.read',
   'admin.users',
   'admin.security',

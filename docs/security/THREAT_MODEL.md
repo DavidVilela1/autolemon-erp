@@ -155,3 +155,18 @@ flowchart LR
 - Social engineering of account recovery: a verification method and reference are mandatory and
   audited; self-recovery is refused, so a hijacked admin session cannot silently re-enrol its own
   second factor.
+
+## v0.6.25–v0.6.26 changes (ADR-0037, ADR-0038)
+
+- **Administrator dashboard** (`GET /api/admin/dashboard`): admin-only (403 for staff, audited as
+  a denial); shows stock value (costs are admin-only) and technical figures. No new data leaves
+  the company; traffic figures are in-process.
+- **Sales module**: new personal data — customers' NIF (clear, it is the search key) and
+  phone/e-mail/address (AES-256-GCM, tenant-bound, rotated with the other fields). Customers are
+  company-wide; orders are warehouse-scoped under RLS (staff only their warehouse, 404 otherwise).
+  Sales reaches the WMS only through its services, so stock changes keep the WMS invariants,
+  idempotency and audit; confirm/cancel keys are derived from the order, so a replayed or
+  concurrent confirm cannot create two reservations (tested). Sale prices become visible to
+  holders of `sales.view` (owner to confirm; costs and margins stay admin-only).
+- Not addressed: customer data export/erasure requests (RGPD) — no screen yet; customer-facing
+  documents are deliberately absent (certified-software rule).

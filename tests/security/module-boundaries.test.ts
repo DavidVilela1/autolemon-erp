@@ -32,6 +32,22 @@ describe('module boundaries', () => {
     expect(m).toEqual([]);
   });
 
+  it('Sales uses WMS application services only; the WMS cannot import Sales', async () => {
+    const bad = await restricted(
+      'apps/api/src/sales/probe.ts',
+      "import { a } from '../wms/inventory/engine.js';\nimport { b } from '../http/http-util.js';\nimport { c } from '../platform/auth/auth.service.js';\nexport const x = [a, b, c];\n",
+    );
+    expect(bad).toHaveLength(3);
+    const ok = await restricted(
+      'apps/api/src/sales/probe.ts',
+      "import { a } from '../wms/outbound.service.js';\nimport { b } from '../platform/authz/actor.js';\nexport const x = [a, b];\n",
+    );
+    expect(ok).toEqual([]);
+    expect(
+      await restricted('apps/api/src/wms/probe.ts', "import { a } from '../sales/sales.service.js';\nexport const x = a;\n"),
+    ).toHaveLength(1);
+  });
+
   it('platform, db and common code cannot import business modules or the HTTP layer', async () => {
     for (const f of ['apps/api/src/platform/probe.ts', 'apps/api/src/db/probe.ts', 'apps/api/src/common/probe.ts']) {
       const m = await restricted(

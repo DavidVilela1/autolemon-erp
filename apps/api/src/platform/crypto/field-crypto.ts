@@ -41,6 +41,7 @@ export const ENCRYPTED_FIELDS = [
   { table: 'users', idColumn: 'id', column: 'phone_enc', field: 'phone' },
   { table: 'mfa_totp', idColumn: 'user_id', column: 'secret_enc', field: 'totp_secret' },
   { table: 'outbound_orders', idColumn: 'id', column: 'recipient_contact_enc', field: 'recipient_contact' },
+  { table: 'customers', idColumn: 'id', column: 'contact_enc', field: 'contact' },
 ] as const;
 
 function aad(ref: FieldRef, version: number): Buffer {

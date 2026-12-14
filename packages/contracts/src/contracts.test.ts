@@ -3,7 +3,23 @@
  * @module contracts
  */
 import { describe, expect, it } from 'vitest';
-import { ArticleRef, Barcode, Code, CreateSkuInput, HolderRef, MarginPct, normaliseRef, Qty, SafeLine, UnitCost, Uuid } from './index.js';
+import {
+  ArticleRef,
+  Barcode,
+  Code,
+  CreateSalesOrderInput,
+  CreateSkuInput,
+  DiscountPct,
+  HolderRef,
+  isValidNif,
+  MarginPct,
+  normaliseRef,
+  Qty,
+  SafeLine,
+  TaxId,
+  UnitCost,
+  Uuid,
+} from './index.js';
 
 describe('contracts', () => {
   it('normalises and bounds quantities', () => {
@@ -43,5 +59,28 @@ describe('contracts', () => {
   });
   it('strict DTOs reject unknown fields (mass assignment)', () => {
     expect(CreateSkuInput.safeParse({ code: 'A', brand: 'B', description: 'x', companyId: 'evil' }).success).toBe(false);
+  });
+});
+
+describe('sales contracts', () => {
+  it('accepts Portuguese NIFs with a valid check digit and EU VAT numbers with their prefix', () => {
+    expect(isValidNif('123456789')).toBe(true);
+    expect(isValidNif('123456780')).toBe(false);
+    expect(TaxId.parse(' 123 456 789 ')).toBe('123456789');
+    expect(TaxId.parse('pt123456789')).toBe('123456789'); // the PT prefix is dropped
+    expect(TaxId.parse('ESB12345678')).toBe('ESB12345678');
+    for (const bad of ['123456780', 'PT123456780', '12345', 'X1', '=123456789']) expect(TaxId.safeParse(bad).success).toBe(false);
+  });
+
+  it('bounds discounts and requires a customer and at least one line', () => {
+    expect(DiscountPct.parse('12,5')).toBe('12.5');
+    for (const bad of ['101', '-1', '1.234', 'x']) expect(DiscountPct.safeParse(bad).success).toBe(false);
+    const sku = '00000000-0000-4000-8000-000000000001';
+    expect(CreateSalesOrderInput.safeParse({ customerId: sku, lines: [] }).success).toBe(false);
+    expect(CreateSalesOrderInput.parse({ customerId: sku, lines: [{ skuId: sku, qty: 2, unitPrice: '9,90' }] }).lines[0]).toEqual({
+      skuId: sku,
+      qty: '2',
+      unitPrice: '9.90',
+    });
   });
 });

@@ -94,22 +94,23 @@ There are no other pathways: the route-inventory test fails if a new public rout
 Roles: `ADMIN` (company administrator — all permissions, may switch among own-company
 warehouses) and `STAFF` (exactly one warehouse, explicit permission list).
 
-| Permission                                              | Allows                                                                             | Staff-grantable     |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
-| wms.view                                                | read stock, nodes, documents of own warehouse                                      | yes                 |
-| wms.receive                                             | receive, close receipts                                                            | yes                 |
-| wms.putaway                                             | putaway, internal moves, container moves                                           | yes                 |
-| wms.pick / wms.pack / wms.dispatch                      | outbound execution; dispatch also decrypts recipient contact                       | yes                 |
-| wms.transfer.dispatch / wms.transfer.receive            | source / destination side of transfers                                             | yes                 |
-| wms.returns                                             | returns and disposition                                                            | yes                 |
-| wms.count                                               | open/record/submit counts (blind)                                                  | yes                 |
-| wms.count.approve                                       | approve counts (+step-up, not own count)                                           | yes                 |
-| wms.adjust                                              | opening stock, adjustments, reversals and stock release (+step-up); blocking stock | yes                 |
-| wms.replenish                                           | rules and replenishment moves                                                      | yes                 |
-| wms.topology.manage / wms.sku.manage                    | structure / SKU master and CSV import                                              | yes                 |
-| wms.inbound.manage / wms.outbound.manage                | create/edit/cancel documents, allocate, close                                      | yes                 |
-| wms.report / wms.export                                 | reports / CSV export (+step-up, audited)                                           | yes                 |
-| pii.read, admin.users, admin.security, admin.audit.read | administration                                                                     | **no (ADMIN only)** |
+| Permission                                              | Allows                                                                                                                                             | Staff-grantable     |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| wms.view                                                | read stock, nodes, documents of own warehouse                                                                                                      | yes                 |
+| wms.receive                                             | receive, close receipts                                                                                                                            | yes                 |
+| wms.putaway                                             | putaway, internal moves, container moves                                                                                                           | yes                 |
+| wms.pick / wms.pack / wms.dispatch                      | outbound execution; dispatch also decrypts recipient contact                                                                                       | yes                 |
+| wms.transfer.dispatch / wms.transfer.receive            | source / destination side of transfers                                                                                                             | yes                 |
+| wms.returns                                             | returns and disposition                                                                                                                            | yes                 |
+| wms.count                                               | open/record/submit counts (blind)                                                                                                                  | yes                 |
+| wms.count.approve                                       | approve counts (+step-up, not own count)                                                                                                           | yes                 |
+| wms.adjust                                              | opening stock, adjustments, reversals and stock release (+step-up); blocking stock                                                                 | yes                 |
+| wms.replenish                                           | rules and replenishment moves                                                                                                                      | yes                 |
+| wms.topology.manage / wms.sku.manage                    | structure / SKU master and CSV import                                                                                                              | yes                 |
+| wms.inbound.manage / wms.outbound.manage                | create/edit/cancel documents, allocate, close                                                                                                      | yes                 |
+| wms.report / wms.export                                 | reports / CSV export (+step-up, audited)                                                                                                           | yes                 |
+| sales.view / sales.manage                               | Sales: customers (incl. decrypted contacts) and internal orders, with sale prices (ADR-0038); confirming/cancelling also needs wms.outbound.manage | yes                 |
+| pii.read, admin.users, admin.security, admin.audit.read | administration                                                                                                                                     | **no (ADMIN only)** |
 
 Enforcement points:
 

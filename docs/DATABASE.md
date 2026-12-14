@@ -1,4 +1,4 @@
-# Database — AutoLemon ERP v0.6.25
+# Database — AutoLemon ERP v0.6.26
 
 Owning module: platform/db. Engine: PostgreSQL 18 (target; Docker Compose) — the automated test
 evidence in this build was produced on PostgreSQL **16.15** because the build environment could
@@ -114,6 +114,8 @@ erDiagram
 | returns / return_lines                          | returns + disposition                                          |                                                                                                                                                |
 | count_sessions / count_lines                    | counts                                                         | `qty_snapshot`, `version_snapshot`, `state`                                                                                                    |
 | replenishment_rules                             | min/target per pick node                                       |                                                                                                                                                |
+| customers (Sales, 0016)                         | customers of the company                                       | `number` unique, `tax_id` unique when set, `contact_enc` (encrypted phone/e-mail/address), `discount_pct`, `active`                            |
+| sales_orders / sales_order_lines (Sales, 0016)  | internal sales orders per warehouse (no invoices)              | `status` DRAFT/CONFIRMED/CANCELLED, `revision` (idempotency of confirm), `outbound_id` → WMS outbound request; lines with price, discount, IVA |
 
 ## 5. Indexes
 
@@ -145,7 +147,8 @@ owners bypass RLS; the app never connects as owner.
 
 ## 7. Encryption at the column level
 
-`users.phone_enc`, `mfa_totp.secret_enc`, `outbound_orders.recipient_contact_enc` — registry in
+`users.phone_enc`, `mfa_totp.secret_enc`, `outbound_orders.recipient_contact_enc`,
+`customers.contact_enc` (v0.6.26) — registry in
 `ENCRYPTED_FIELDS` (`platform/crypto/field-crypto.ts`). No plaintext mirrors, no search indexes
 on these fields. See `docs/security/ENCRYPTION_AND_KEYS.md`.
 
