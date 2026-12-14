@@ -1,4 +1,4 @@
-# Manual do operador e do administrador — AutoLemon WMS v0.6.24
+# Manual do operador e do administrador — AutoLemon WMS v0.6.25
 
 Módulo responsável: WMS / formação. Público: operadores de armazém, chefes de armazém e
 administradores da empresa. Este manual descreve o que a aplicação faz **hoje**; não substitui a
@@ -71,6 +71,21 @@ chefe de armazém.
 | "A origem ainda tem stock reservado para esta transferência" | destino tentou fechar cedo           | peça à origem para expedir ou anular a transferência       |
 
 ## 6. Administração (só Administradores)
+
+- **Início** (menu principal): é o primeiro ecrã do Administrador depois de entrar. Em
+  _Módulos_ escolhe onde trabalhar — **Armazém** abre o stock; **Vendas** aparece como _Em
+  desenvolvimento_ e ainda não abre. Por baixo, o painel da empresa (atualiza sozinho a cada
+  minuto; _Atualizar_ força já):
+  - _Armazém_: valor do stock ao último custo, artigos abaixo do mínimo e sem stock disponível,
+    trabalho em aberto, saídas concluídas nos últimos 30 dias, gráfico de unidades recebidas e
+    expedidas nos últimos 14 dias (passe o rato por cima de um dia ou abra _Ver tabela_), uma
+    linha por armazém e o estado do catálogo (artigos sem custo ou sem margem não têm preço de
+    venda).
+  - _Sistema_: pedidos à API, tempos de resposta, erros, base de dados, segurança das últimas
+    24 h, utilizadores (atenção a _Ativos sem MFA_) e servidor. Os números de tráfego são deste
+    servidor desde o último arranque; não substituem a monitorização da produção.
+  - Dentro do Armazém, _Menu principal_ (topo da barra lateral) volta ao Início. Utilizadores,
+    Auditoria e Segurança estão agora no menu do Início, em _Empresa_.
 
 - **Utilizadores**: criar (um armazém por operador, permissões mínimas necessárias), desativar,
   _Terminar sessões_ (termina todas as sessões dessa pessoa, por exemplo um tablet perdido),

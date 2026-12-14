@@ -1,8 +1,9 @@
 /**
  * @file Browser end-to-end flow (real API + real Postgres + real browser):
- * invitation → password → TOTP enrolment → login with MFA → structure → SKU → receiving by
- * scanner → scan-verified putaway → stock visible; passkey registration, sign-in and step-up with a CDP virtual
- * authenticator; plus axe accessibility checks and CSP header presence.
+ * invitation → password → TOTP enrolment → login with MFA → administrator home (module menu and
+ * dashboard) → Armazém → structure → SKU → receiving by scanner → scan-verified putaway → stock
+ * visible; passkey registration, sign-in and step-up with a CDP virtual authenticator; plus axe
+ * accessibility checks and CSP header presence.
  * @module tests/e2e
  */
 import AxeBuilder from '@axe-core/playwright';
@@ -54,7 +55,14 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel(/Código da aplicação/).fill(await freshCode());
   await page.getByRole('button', { name: 'Verificar' }).click();
-  await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
+  // Administrators land on the ERP home: module menu + dashboard.
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Módulos', exact: true })).toContainText('Em desenvolvimento'); // Vendas
+  await expect(page.getByRole('heading', { name: 'Fluxo de mercadoria · últimos 14 dias' })).toBeVisible();
+  const a11yHome = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(a11yHome.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Armazém' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible();
   // No tokens in web storage.
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
   expect(storage).toBe('{}{}');
@@ -216,7 +224,7 @@ test('passkey: register with step-up, sign in with it, step up with it (virtual 
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel(/Código da aplicação/).fill(await freshCode());
   await page.getByRole('button', { name: 'Verificar' }).click();
-  await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
 
   await go(page, 'A minha conta', 'A minha conta');
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -239,19 +247,29 @@ test('passkey: register with step-up, sign in with it, step up with it (virtual 
   await page.getByRole('textbox', { name: 'Palavra-passe' }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Usar chave de acesso' }).click();
-  await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
 
-  // Accessibility sweep: every screen reachable from the navigation passes axe (WCAG 2.2 AA tags).
-  const links = await page.getByRole('navigation', { name: 'Principal' }).getByRole('link').allInnerTexts();
-  expect(links.length).toBeGreaterThanOrEqual(15);
-  for (const name of links) {
-    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true }).click();
-    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: /A carregar/ })).toHaveCount(0); // loaded
-    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-    expect(r.violations.map((v) => `${name} → ${v.id}: ${v.help} @ ${v.nodes.map((n) => n.html.slice(0, 120)).join(' | ')}`)).toEqual([]);
-  }
+  // Accessibility sweep: every screen reachable from the navigation passes axe (WCAG 2.2 AA tags),
+  // first the ERP level (home and company administration), then the Armazém module.
+  const sweep = async (minimum: number) => {
+    const links = await page.getByRole('navigation', { name: 'Principal' }).getByRole('link').allInnerTexts();
+    expect(links.length).toBeGreaterThanOrEqual(minimum);
+    for (const name of links) {
+      await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true }).click();
+      await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: /A carregar/ })).toHaveCount(0); // loaded
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+      expect(r.violations.map((v) => `${name} → ${v.id}: ${v.help} @ ${v.nodes.map((n) => n.html.slice(0, 120)).join(' | ')}`)).toEqual([]);
+    }
+  };
+  await sweep(4);
+  await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Armazém' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible();
+  await sweep(13);
+  // Back to the ERP level from the module.
+  await page.getByRole('link', { name: 'Menu principal' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
 
   // Step-up with the passkey: regenerate recovery codes.
   await go(page, 'A minha conta', 'A minha conta');

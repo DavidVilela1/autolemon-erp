@@ -17,16 +17,17 @@ surfaces with hairline borders and layered soft shadows, ink for actions, **lemo
 Token names are kept from v0.6 so screens did not need rewriting: "teal" is the action colour
 (ink), not a teal hue.
 
-| Token                        | Hex                         | Use                                                     |
-| ---------------------------- | --------------------------- | ------------------------------------------------------- |
-| paper                        | #F6F7F8                     | app background                                          |
-| surface / subtle             | #FFFFFF / #F9FAFB           | panels, inputs, dialogs / table headers, hovered rows   |
-| ink / ink-soft               | #101218 / #5B636E           | text, sidebar, primary buttons / secondary text, labels |
-| line / line-strong           | #E4E7EB / #8B929C           | hairlines, dividers / control borders                   |
-| teal / teal-dark / teal-soft | #101218 / #2A2F38 / #F1F2F4 | primary action, its hover, neutral tint                 |
-| lemon / lemon-soft           | #E9FF36 / #F6FFC7           | "current" markers, selection, focus halo / scan field   |
-| danger / danger-soft         | #B42318 / #FEF3F2           | errors, destructive actions                             |
-| ok / ok-soft                 | #067647 / #ECFDF3           | confirmed results                                       |
+| Token                        | Hex                         | Use                                                                                                                               |
+| ---------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| paper                        | #F6F7F8                     | app background                                                                                                                    |
+| surface / subtle             | #FFFFFF / #F9FAFB           | panels, inputs, dialogs / table headers, hovered rows                                                                             |
+| ink / ink-soft               | #101218 / #5B636E           | text, sidebar, primary buttons / secondary text, labels                                                                           |
+| line / line-strong           | #E4E7EB / #8B929C           | hairlines, dividers / control borders                                                                                             |
+| teal / teal-dark / teal-soft | #101218 / #2A2F38 / #F1F2F4 | primary action, its hover, neutral tint                                                                                           |
+| lemon / lemon-soft           | #E9FF36 / #F6FFC7           | "current" markers, selection, focus halo / scan field                                                                             |
+| danger / danger-soft         | #B42318 / #FEF3F2           | errors, destructive actions                                                                                                       |
+| ok / ok-soft                 | #067647 / #ECFDF3           | confirmed results                                                                                                                 |
+| series-1 / series-2          | #257DE0 / #F47230           | dashboard charts only (data-viz palette slots 1–2; slot 2 < 3:1 on white → every chart also has a legend and a "Ver tabela" view) |
 
 Measured contrast (WCAG 2.x): ink on paper 17.45:1; ink-soft on paper / surface / subtle 5.67 /
 6.08 / 5.82:1; white 55 % / 70 % on ink (sidebar labels / items) 6.17 / 9.43:1; danger on

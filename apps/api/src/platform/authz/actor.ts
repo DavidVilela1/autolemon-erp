@@ -46,6 +46,11 @@ export function hasPermission(actor: Actor, perm: Permission): boolean {
   return actor.permissions.has(perm);
 }
 
+/** Throws Forbidden unless the caller is a company administrator (admin-only screens, e.g. the dashboard). */
+export function requireAdmin(actor: Actor, reason = 'admin_only'): void {
+  if (actor.role !== 'ADMIN') throw new Forbidden(reason, 'Só administradores têm acesso');
+}
+
 /** Throws StepUpRequired unless a step-up verification happened within `minutes`. */
 export function requireStepUp(actor: Actor, action: StepUpAction, minutes: number): void {
   if (!actor.stepUpAt || Date.now() - actor.stepUpAt.getTime() > minutes * 60_000) {

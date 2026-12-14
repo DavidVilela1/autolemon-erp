@@ -19,10 +19,13 @@ import { ExternalKmsProvider, type KeyProvider, LocalDevKeyProvider } from './pl
 import { type ModuleDescriptor, resolveModules } from './platform/modules/registry.js';
 import { OutboxDispatcher } from './platform/outbox/outbox.dispatcher.js';
 import { RetentionService } from './platform/retention/retention.service.js';
+import { RequestMetrics } from './platform/monitoring/request-metrics.js';
 import { SecurityMonitor } from './platform/monitoring/security-monitor.js';
+import { SystemOverview } from './platform/monitoring/system-overview.js';
 import { SecuritySignals } from './platform/audit/security-signals.js';
 import { configureBreachedCorpus } from './platform/auth/breached-corpus.js';
 import { CountService } from './wms/count.service.js';
+import { WmsDashboard } from './wms/dashboard.service.js';
 import { InboundService } from './wms/inbound.service.js';
 import { OutboundService } from './wms/outbound.service.js';
 import { ReplenishmentService } from './wms/replenishment.service.js';
@@ -52,6 +55,12 @@ export interface Services {
   retention: RetentionService;
   monitor: SecurityMonitor;
   signals: SecuritySignals;
+  /** In-process HTTP metrics (fed by a Fastify hook in app.ts). */
+  metrics: RequestMetrics;
+  /** Administrator dashboard, technical part. */
+  system: SystemOverview;
+  /** Administrator dashboard, warehouse part. */
+  wmsDashboard: WmsDashboard;
   topology: TopologyService;
   skus: SkuService;
   stock: StockService;
@@ -82,6 +91,8 @@ export function buildServices(cfg: AppConfig): Services {
   const auth = new AuthService(database, cfg, audit, crypto, throttle);
   const runner = new WmsRunner(database);
   const step = cfg.STEP_UP_MINUTES;
+  const monitor = new SecurityMonitor(database, audit, cfg);
+  const metrics = new RequestMetrics();
   return {
     cfg,
     modules,
@@ -94,8 +105,11 @@ export function buildServices(cfg: AppConfig): Services {
     admin: new AdminService(database, audit, auth, crypto, step),
     outbox: new OutboxDispatcher(database),
     retention: new RetentionService(database, cfg, audit),
-    monitor: new SecurityMonitor(database, audit, cfg),
+    monitor,
     signals: new SecuritySignals(audit),
+    metrics,
+    system: new SystemOverview(database, metrics, monitor),
+    wmsDashboard: new WmsDashboard(database),
     topology: new TopologyService(runner),
     skus: new SkuService(database, audit),
     stock: new StockService(runner, audit, step),

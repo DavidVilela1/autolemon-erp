@@ -36,6 +36,22 @@ export class AdminController {
     return { modules: this.s.modules.map((m) => ({ id: m.id, version: m.version, description: m.description })) };
   }
 
+  /**
+   * Administrator dashboard (ADR-0037): installed modules, warehouse figures and the technical
+   * state of the system. Administrators only; each part re-checks the role.
+   */
+  @Get('admin/dashboard')
+  async dashboard(@Req() req: AppRequest) {
+    const actor = actorOf(req);
+    const system = await this.s.system.overview(actor);
+    return {
+      generatedAt: new Date().toISOString(),
+      modules: this.s.modules.map((m) => ({ id: m.id, version: m.version, description: m.description })),
+      wms: await this.s.wmsDashboard.overview(actor),
+      system,
+    };
+  }
+
   /** Warehouses visible to the caller. */
   @Get('admin/warehouses')
   warehouses(@Req() req: AppRequest) {

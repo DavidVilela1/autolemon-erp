@@ -73,6 +73,8 @@ export async function createApp(cfg: AppConfig, services: Services = buildServic
       requestId: String(req.id),
     });
   });
+  // Dashboard metrics (ADR-0037): every answered request, including refusals by the limiter.
+  fastify.addHook('onResponse', async (_req, reply) => services.metrics.record(reply.elapsedTime, reply.statusCode));
   app.enableShutdownHooks();
   await app.init();
   return { app, services };

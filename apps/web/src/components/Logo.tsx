@@ -4,8 +4,8 @@
  * @module web/components
  */
 
-/** Logo for the dark sidebar: lemon mark, white AUTOLEMON wordmark, "ERP · ARMAZÉM" (the module) in monospace. */
-export function Logo() {
+/** Logo for the dark sidebar: lemon mark, white AUTOLEMON wordmark and the level (e.g. "ERP · ARMAZÉM") in monospace. */
+export function Logo({ label = 'ERP · ARMAZÉM' }: { label?: string }) {
   return (
     <div>
       <svg width="112" height="75" viewBox="0 0 200 134" role="img" aria-label="AutoLemon">
@@ -77,7 +77,7 @@ export function Logo() {
           </g>
         </g>
       </svg>
-      <span className="mt-1.5 block font-mono text-[11px] tracking-wide text-lemon">ERP · ARMAZÉM</span>
+      <span className="mt-1.5 block font-mono text-[11px] tracking-wide text-lemon">{label}</span>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.24",
-  "updatedAt": "2026-12-02",
+  "version": "0.6.25",
+  "updatedAt": "2026-12-14",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
     "WMS_IN_PROGRESS",
@@ -184,9 +184,10 @@
         "tests/integration/reports-search.test.ts",
         "tests/security/isolation.test.ts (export)",
         "tests/e2e/warehouse.spec.ts (search + axe sweep)",
-        "tests/integration/transfer-reservations.test.ts (expiry report)"
+        "tests/integration/transfer-reservations.test.ts (expiry report)",
+        "tests/integration/dashboard.test.ts"
       ],
-      "verifiedAt": "2026-11-12",
+      "verifiedAt": "2026-12-14",
       "reviewer": "Claude (AI developer, self-verification) — independent human reviewer: not assigned",
       "status": "PASS",
       "openAction": "Operator sign-off of pt-PT UX in the pilot (O-06)"

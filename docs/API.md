@@ -1,4 +1,4 @@
-# API — AutoLemon ERP v0.6.24
+# API — AutoLemon ERP v0.6.25
 
 Owning module: platform/http. The machine-readable spec is **generated from the code**:
 `docs/api/openapi.json` (OpenAPI 3.1, 89 operations). Regenerate with
@@ -25,7 +25,7 @@ Owning module: platform/http. The machine-readable spec is **generated from the 
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Auth             | `POST /api/auth/login`, `/mfa/verify`, `/mfa/passkey/options`, `/mfa/passkey/verify`, `/step-up`, `/step-up/passkey/options`, `/step-up/passkey`, `/logout`, `/enrollment/start`, `/enrollment/confirm`, `/password/reset`; `GET /api/auth/session`                                                                                                                         | public / session                                                                             |
 | Account          | `GET /api/auth/passkeys`, `POST /passkeys/register/options`, `/passkeys/register`, `/passkeys/{id}/revoke`, `/password/change`, `GET /sessions`, `POST /sessions/{id}/revoke`, `/sessions/revoke-others`, `/recovery-codes/regenerate`                                                                                                                                      | own account only (+step-up for passkeys and recovery codes)                                  |
-| Admin            | `/api/admin/warehouses`, `/api/admin/users[...]`, `/api/admin/keys/rotate`, `/api/admin/audit[/verify]`, `/api/session/warehouse`                                                                                                                                                                                                                                           | admin.users, admin.security (+step-up), pii.read (+step-up), admin.audit.read                |
+| Admin            | `GET /api/admin/dashboard` (ADR-0037), `/api/admin/warehouses`, `/api/admin/users[...]`, `/api/admin/keys/rotate`, `/api/admin/audit[/verify]`, `/api/session/warehouse`                                                                                                                                                                                                    | admin.users, admin.security (+step-up), pii.read (+step-up), admin.audit.read                |
 | System           | `GET /api/health` (public), `GET /api/system/modules`                                                                                                                                                                                                                                                                                                                       | session                                                                                      |
 | Articles         | `GET/POST /api/wms/skus` (`q`, `brand`, `familyId`), `GET/PUT /api/wms/skus/:id`, `PUT /api/wms/skus/:id/min-stock`, `POST /api/wms/skus/:id/equivalences`, `POST /api/wms/skus/:id/equivalences/:eq/remove`, `POST /api/wms/skus/import` (text/csv), `GET /api/wms/brands`, `GET/POST /api/wms/families`, `PUT /api/wms/families/:id`, `POST /api/wms/families/:id/remove` | wms.view (reads) / wms.sku.manage (writes)                                                   |
 | Suppliers, costs | `GET/POST /api/wms/suppliers`; `PUT /api/wms/w/:wh/inbound/:id/costs` (administrators; supplier + unit costs). Article responses carry `lastSupplier` for all and `marginPct`, `lastCost`, `lastCostWithVat`, `salePrice`, `salePriceWithVat` for administrators only                                                                                                       | wms.view / wms.inbound.manage / ADMIN                                                        |
@@ -135,3 +135,20 @@ STEP_UP_REQUIRED`); revoking the current session needs none.
 - Responses 400/413/415/429 are recorded as audit actions `security.input_rejected` /
   `security.rate_limited` (first per source and 5-minute window + summary); nothing changes for
   clients.
+
+## Administrator dashboard (v0.6.25, ADR-0037) — administrators only
+
+- `GET /api/admin/dashboard` → `{ generatedAt, modules[], wms, system }`. Staff get `403` whatever
+  their permissions (`dashboard_admin_only`, audited as a denial).
+- `wms.warehouses[]`: `id, code, name, active, articles, units, reserved, blocked, value` (stock
+  on hand × last known unit cost, 2 decimals), `withoutCost, low` (free stock > 0 and ≤ minimum),
+  `out` (minimum set, no free stock), `inbound, putaway, outbound, incomingTransfers, returns,
+countsToApprove` (open work). `wms.flow[]` (14 Europe/Lisbon days): `day, unitsIn` (RECEIPT +
+  RETURN_RECEIPT), `unitsOut` (DISPATCH), `movements`. `wms.throughput`: `receiptsClosed,
+ordersDispatched, avgOrderHours` (last 30 days). `wms.catalogue`: `articles, withoutCost,
+withoutMargin, suppliers, families`.
+- `system.api` (Node, uptime, memory), `system.http` (last 30 minutes of THIS API process:
+  `requests, perMinute, clientErrors, serverErrors, p50Ms, p95Ms, p99Ms, eventLoopP99Ms,
+series[]`), `system.database` (`pingMs, version, sizeMb, connections, cacheHitPct, pool`),
+  `system.users` (`active, admins, invited, disabled, withoutMfa, sessions`), `system.security`
+  (24 h: `loginSuccess, loginFailure, accessDenied, openAlerts, auditChain, outbox`).

@@ -24,6 +24,10 @@
   --color-danger-soft: #fef3f2;
   --color-ok: #067647;
   --color-ok-soft: #ecfdf3;
+  /* Chart series (dashboard): categorical slots 1–2 of the validated data-viz palette. Slot 2 is
+     under 3:1 on white, so every chart that uses it also has a legend and a table view. */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
   /* Self-hosted variable fonts (bundled by Vite, so CSP font-src 'self' holds). */
   --font-sans: 'Geist Variable', Arial, 'Liberation Sans', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Liberation Mono', Consolas, monospace;

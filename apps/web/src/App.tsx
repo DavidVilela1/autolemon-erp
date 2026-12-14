@@ -3,6 +3,10 @@
  * admins, and the step-up MFA dialog.
  * @module web
  *
+ * Two layouts share the shell (ADR-0037): the ERP level for administrators (home with the module
+ * menu and dashboard, plus company administration) and the Armazém module. Staff only ever see
+ * the Armazém module.
+ *
  * Hiding navigation items is a usability aid only — the API enforces every permission and
  * warehouse scope server-side.
  */
@@ -12,8 +16,10 @@ import {
   ArrowLeftRight,
   ChartColumn,
   ChevronRight,
+  ChevronLeft,
   ClipboardCheck,
   History,
+  House,
   Layers,
   LogOut,
   type LucideIcon,
@@ -24,10 +30,12 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   Tag,
   Truck,
   Undo2,
   UserRound,
+  Warehouse,
 } from 'lucide-react';
 import { Logo } from './components/Logo';
 import { Button, Field, Form } from './components/ui';
@@ -35,6 +43,7 @@ import { AccountPage } from './pages/Account';
 import { AdminPage, AuditPage, SecurityPage } from './pages/Admin';
 import { EnrollmentPage, LoginPage, ResetPasswordPage } from './pages/Auth';
 import { InboundPage, PutawayPage } from './pages/Inbound';
+import { HomePage } from './pages/Home';
 import { CountsPage, ReplenishmentPage, ReturnsPage, TransfersPage } from './pages/Operations';
 import { OutboundPage } from './pages/Outbound';
 import { CorrectionsPage, ReportsPage } from './pages/Reports';
@@ -48,62 +57,127 @@ interface RouteDef {
   /** Navigation icon (decorative; the label names the screen). */
   icon: LucideIcon;
   label: string;
+  /** Layout the screen belongs to: the ERP level (administrators) or the Armazém module. */
+  module: 'erp' | 'wms';
   /** Navigation section; routes without one (the account) live in the user block. */
-  group?: 'Stock' | 'Operações' | 'Análise' | 'Configuração';
+  group?: 'Geral' | 'Empresa' | 'Stock' | 'Operações' | 'Análise' | 'Configuração';
   perm?: string;
   admin?: boolean;
   render: () => ReactNode;
 }
 
 /** Order of the navigation sections. */
-const NAV_GROUPS = ['Stock', 'Operações', 'Análise', 'Configuração'] as const;
+const NAV_GROUPS = ['Geral', 'Empresa', 'Stock', 'Operações', 'Análise', 'Configuração'] as const;
 
+// The first visible route is the landing screen: the home for administrators, Stock for staff.
 const ROUTES: RouteDef[] = [
-  { path: '/', icon: PackageSearch, group: 'Stock', label: 'Stock', perm: 'wms.view', render: () => <StockPage /> },
-  { path: '/rececao', icon: ArrowDownToLine, group: 'Operações', label: 'Receção', perm: 'wms.receive', render: () => <InboundPage /> },
-  { path: '/arrumacao', icon: Layers, group: 'Operações', label: 'Arrumação', perm: 'wms.putaway', render: () => <PutawayPage /> },
-  { path: '/saidas', icon: Truck, group: 'Operações', label: 'Saídas', perm: 'wms.pick', render: () => <OutboundPage /> },
+  { path: '/', icon: House, module: 'erp', group: 'Geral', label: 'Início', admin: true, render: () => <HomePage /> },
+  { path: '/stock', icon: PackageSearch, module: 'wms', group: 'Stock', label: 'Stock', perm: 'wms.view', render: () => <StockPage /> },
+  {
+    path: '/rececao',
+    module: 'wms',
+    icon: ArrowDownToLine,
+    group: 'Operações',
+    label: 'Receção',
+    perm: 'wms.receive',
+    render: () => <InboundPage />,
+  },
+  {
+    path: '/arrumacao',
+    module: 'wms',
+    icon: Layers,
+    group: 'Operações',
+    label: 'Arrumação',
+    perm: 'wms.putaway',
+    render: () => <PutawayPage />,
+  },
+  { path: '/saidas', module: 'wms', icon: Truck, group: 'Operações', label: 'Saídas', perm: 'wms.pick', render: () => <OutboundPage /> },
   {
     path: '/transferencias',
+    module: 'wms',
     icon: ArrowLeftRight,
     group: 'Operações',
     label: 'Transferências',
     perm: 'wms.view',
     render: () => <TransfersPage />,
   },
-  { path: '/devolucoes', icon: Undo2, group: 'Operações', label: 'Devoluções', perm: 'wms.returns', render: () => <ReturnsPage /> },
-  { path: '/contagens', icon: ClipboardCheck, group: 'Operações', label: 'Contagens', perm: 'wms.count', render: () => <CountsPage /> },
+  {
+    path: '/devolucoes',
+    module: 'wms',
+    icon: Undo2,
+    group: 'Operações',
+    label: 'Devoluções',
+    perm: 'wms.returns',
+    render: () => <ReturnsPage />,
+  },
+  {
+    path: '/contagens',
+    module: 'wms',
+    icon: ClipboardCheck,
+    group: 'Operações',
+    label: 'Contagens',
+    perm: 'wms.count',
+    render: () => <CountsPage />,
+  },
   {
     path: '/reposicao',
+    module: 'wms',
     icon: RefreshCw,
     group: 'Operações',
     label: 'Reposição',
     perm: 'wms.replenish',
     render: () => <ReplenishmentPage />,
   },
-  { path: '/historico', icon: History, group: 'Análise', label: 'Histórico', perm: 'wms.report', render: () => <CorrectionsPage /> },
-  { path: '/relatorios', icon: ChartColumn, group: 'Análise', label: 'Relatórios', perm: 'wms.report', render: () => <ReportsPage /> },
-  { path: '/artigos', icon: Package, group: 'Stock', label: 'Artigos', perm: 'wms.view', render: () => <SkusPage /> },
-  { path: '/estrutura', icon: Network, group: 'Configuração', label: 'Estrutura', perm: 'wms.view', render: () => <StructurePage /> },
-  { path: '/etiquetas', icon: Tag, group: 'Stock', label: 'Etiquetas', perm: 'wms.view', render: () => <LabelsPage /> },
-  { path: '/admin', icon: Settings, group: 'Configuração', label: 'Administração', admin: true, render: () => <AdminPage /> },
+  {
+    path: '/historico',
+    module: 'wms',
+    icon: History,
+    group: 'Análise',
+    label: 'Histórico',
+    perm: 'wms.report',
+    render: () => <CorrectionsPage />,
+  },
+  {
+    path: '/relatorios',
+    module: 'wms',
+    icon: ChartColumn,
+    group: 'Análise',
+    label: 'Relatórios',
+    perm: 'wms.report',
+    render: () => <ReportsPage />,
+  },
+  { path: '/artigos', module: 'wms', icon: Package, group: 'Stock', label: 'Artigos', perm: 'wms.view', render: () => <SkusPage /> },
+  {
+    path: '/estrutura',
+    module: 'wms',
+    icon: Network,
+    group: 'Configuração',
+    label: 'Estrutura',
+    perm: 'wms.view',
+    render: () => <StructurePage />,
+  },
+  { path: '/etiquetas', module: 'wms', icon: Tag, group: 'Stock', label: 'Etiquetas', perm: 'wms.view', render: () => <LabelsPage /> },
+  { path: '/admin', module: 'erp', icon: Settings, group: 'Empresa', label: 'Administração', admin: true, render: () => <AdminPage /> },
   {
     path: '/auditoria',
+    module: 'erp',
     icon: ScrollText,
-    group: 'Configuração',
+    group: 'Empresa',
     label: 'Auditoria',
     perm: 'admin.audit.read',
     render: () => <AuditPage />,
   },
   {
     path: '/seguranca',
+    module: 'erp',
     icon: ShieldCheck,
-    group: 'Configuração',
+    group: 'Empresa',
     label: 'Segurança',
     perm: 'admin.audit.read',
     render: () => <SecurityPage />,
   },
-  { path: '/conta', icon: UserRound, label: 'A minha conta', render: () => <AccountPage /> },
+  // Shown in the ERP layout for administrators and in the Armazém layout for staff (see App).
+  { path: '/conta', module: 'wms', icon: UserRound, label: 'A minha conta', render: () => <AccountPage /> },
 ];
 
 function useHashPath(): string {
@@ -181,7 +255,7 @@ function StepUpDialog() {
 /** Keeps the browser tab title on the current screen (history, bookmarks, screen readers). */
 function DocumentTitle({ label }: { label?: string }) {
   useEffect(() => {
-    document.title = label ? `${label} · AutoLemon ERP` : 'AutoLemon ERP — Armazém';
+    document.title = label ? `${label} · AutoLemon ERP` : 'AutoLemon ERP';
   }, [label]);
   return null;
 }
@@ -207,8 +281,12 @@ export function App() {
       </main>
     );
   }
-  const visible = ROUTES.filter((r) => (r.admin ? isAdmin : !r.perm || can(r.perm)));
+  const visible = ROUTES.filter((r) => (r.admin ? isAdmin : !r.perm || can(r.perm))).map((r) =>
+    r.path === '/conta' && isAdmin ? { ...r, module: 'erp' as const } : r,
+  );
   const route = visible.find((r) => r.path === path) ?? visible[0];
+  const layout = route?.module ?? 'wms';
+  const nav = visible.filter((r) => r.module === layout);
   return (
     <div className="flex min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only">
@@ -216,44 +294,83 @@ export function App() {
       </a>
       <aside className="on-dark no-print sticky top-0 flex h-screen w-[228px] shrink-0 flex-col bg-ink text-white">
         <div className="px-5 pt-5 pb-5">
-          <Logo />
+          <Logo label={layout === 'erp' ? 'ERP' : 'ERP · ARMAZÉM'} />
         </div>
-        <nav aria-label="Principal" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-          {NAV_GROUPS.map((g) => {
-            const items = visible.filter((r) => r.group === g);
-            return (
-              items.length > 0 && (
-                <div key={g} className="mb-4">
-                  <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-medium text-white/55">
-                    {g}
-                  </p>
-                  <ul aria-label={g}>
-                    {items.map((r) => (
-                      <li key={r.path}>
-                        <a
-                          href={`#${r.path}`}
-                          aria-current={route?.path === r.path ? 'page' : undefined}
-                          className={`group flex h-8 items-center gap-2.5 rounded-md px-3 text-[13px] ${route?.path === r.path ? 'bg-white/10 font-medium text-white' : 'text-white/70 hover:bg-white/[0.06] hover:text-white'}`}
-                        >
-                          <r.icon
-                            aria-hidden="true"
-                            size={15}
-                            strokeWidth={route?.path === r.path ? 2.2 : 1.8}
-                            className={`shrink-0 transition-[color,scale] duration-200 ${route?.path === r.path ? 'text-lemon' : 'text-white/55 group-hover:scale-110 group-hover:text-white'}`}
-                          />
-                          {r.label}
-                          {route?.path === r.path && <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-lemon" />}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            );
-          })}
-        </nav>
+        {isAdmin && layout === 'wms' && (
+          <a
+            href="#/"
+            className="group mx-3 mb-3 flex h-8 items-center gap-2 rounded-md border border-white/15 px-3 text-[13px] text-white/80 hover:border-white/30 hover:text-white"
+          >
+            <ChevronLeft aria-hidden="true" size={15} className="transition-transform duration-200 group-hover:-translate-x-0.5" />
+            Menu principal
+          </a>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          <nav aria-label="Principal">
+            {NAV_GROUPS.map((g) => {
+              const items = nav.filter((r) => r.group === g);
+              return (
+                items.length > 0 && (
+                  <div key={g} className="mb-4">
+                    <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-medium text-white/55">
+                      {g}
+                    </p>
+                    <ul aria-label={g}>
+                      {items.map((r) => (
+                        <li key={r.path}>
+                          <a
+                            href={`#${r.path}`}
+                            aria-current={route?.path === r.path ? 'page' : undefined}
+                            className={`group flex h-8 items-center gap-2.5 rounded-md px-3 text-[13px] ${route?.path === r.path ? 'bg-white/10 font-medium text-white' : 'text-white/70 hover:bg-white/[0.06] hover:text-white'}`}
+                          >
+                            <r.icon
+                              aria-hidden="true"
+                              size={15}
+                              strokeWidth={route?.path === r.path ? 2.2 : 1.8}
+                              className={`shrink-0 transition-[color,scale] duration-200 ${route?.path === r.path ? 'text-lemon' : 'text-white/55 group-hover:scale-110 group-hover:text-white'}`}
+                            />
+                            {r.label}
+                            {route?.path === r.path && <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-lemon" />}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              );
+            })}
+          </nav>
+          {layout === 'erp' && (
+            <nav aria-label="Módulos" className="mb-4">
+              <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-medium text-white/55">
+                Módulos
+              </p>
+              <ul>
+                <li>
+                  <a
+                    href="#/stock"
+                    className="group flex h-8 items-center gap-2.5 rounded-md px-3 text-[13px] text-white/70 hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <Warehouse
+                      aria-hidden="true"
+                      size={15}
+                      strokeWidth={1.8}
+                      className="shrink-0 text-white/55 transition-[color,scale] duration-200 group-hover:scale-110 group-hover:text-white"
+                    />
+                    Armazém
+                  </a>
+                </li>
+                <li className="flex h-8 items-center gap-2.5 px-3 text-[13px] text-white/55">
+                  <ShoppingCart aria-hidden="true" size={15} strokeWidth={1.8} className="shrink-0" />
+                  Vendas
+                  <span className="ml-auto rounded-full border border-white/15 px-1.5 text-[10px] leading-4">Em breve</span>
+                </li>
+              </ul>
+            </nav>
+          )}
+        </div>
         <div className="space-y-3 border-t border-white/10 px-3 py-4 text-[13px]">
-          {isAdmin ? (
+          {layout === 'erp' ? null : isAdmin ? (
             <label className="flex flex-col gap-1 px-1">
               <span className="text-[11px] font-medium text-white/55">Armazém ativo</span>
               <select
@@ -301,21 +418,45 @@ export function App() {
         <DocumentTitle label={route?.label} />
         <nav aria-label="Localização" className="no-print mb-5">
           <ol className="flex items-center gap-1.5 text-[13px] text-ink-soft">
-            <li translate="no">AutoLemon ERP</li>
+            <li translate="no">
+              {isAdmin && route?.path !== '/' ? (
+                <a href="#/" className="link-grow hover:text-ink">
+                  AutoLemon ERP
+                </a>
+              ) : (
+                'AutoLemon ERP'
+              )}
+            </li>
             <li aria-hidden="true">
               <ChevronRight size={13} />
             </li>
-            <li>Armazém</li>
-            <li aria-hidden="true">
-              <ChevronRight size={13} />
-            </li>
+            {layout === 'wms' && (
+              <>
+                <li>
+                  {route?.path !== '/stock' ? (
+                    <a href="#/stock" className="link-grow hover:text-ink">
+                      Armazém
+                    </a>
+                  ) : (
+                    'Armazém'
+                  )}
+                </li>
+                <li aria-hidden="true">
+                  <ChevronRight size={13} />
+                </li>
+              </>
+            )}
             <li aria-current="page" className="font-medium text-ink">
               {route?.label}
             </li>
           </ol>
         </nav>
         <div key={route?.path} className="animate-rise">
-          {activeWh || route?.path === '/conta' ? route?.render() : <p>Sem armazém atribuído. Contacte o administrador.</p>}
+          {activeWh || layout === 'erp' || route?.path === '/conta' ? (
+            route?.render()
+          ) : (
+            <p>Sem armazém atribuído. Contacte o administrador.</p>
+          )}
         </div>
       </main>
       <StepUpDialog />

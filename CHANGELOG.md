@@ -2,6 +2,38 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.25-WMS] — 2026-12-14
+
+Owner request: start the multi-module ERP (next module: Sales, without invoicing — invoicing will
+be built in-house later, so none of it is implemented now). First step: a main page for
+administrators only with a main menu to choose the ERP module, and a dashboard with the important
+technical and performance figures of every part of the business (ADR-0037). No migration. Gate
+state stays **`WMS_IN_PROGRESS`**.
+
+### Added
+
+- **Início** (administrators' landing screen): module menu (Armazém active with its version and
+  key figures; Vendas announced as "Em desenvolvimento", not clickable) and the company dashboard:
+  - Armazém: stock value at last cost, articles under their minimum / with no free stock, open
+    work, 30-day dispatches and average lead time, 14-day chart of units received vs dispatched,
+    a row per warehouse, catalogue readiness (articles without cost or margin).
+  - Sistema: API requests, p50/p95/p99 response time, 4xx/5xx, event-loop delay, database
+    latency/size/cache/pool, users (incl. active without MFA), open sessions, 24 h security
+    summary (sign-ins, denials, open alerts, audit chain, outbox), server.
+  - Refreshes every minute; charts have a legend, hover tooltip and a "Ver tabela" view.
+- `GET /api/admin/dashboard` (administrators only, 403 for staff). WMS figures come from the
+  WMS module (`WmsDashboard`), technical figures from the platform (`SystemOverview`); in-process
+  request metrics (`RequestMetrics`, Fastify `onResponse` hook).
+- Tests: `tests/integration/dashboard.test.ts` (4), `request-metrics.test.ts` (3 unit); e2e covers
+  the home, its accessibility and the module switch; the accessibility sweep covers both menus.
+
+### Changed
+
+- The web shell has two levels: the ERP level (Início + company administration: Administração,
+  Auditoria, Segurança, A minha conta) and the Armazém module (with "Menu principal" back for
+  administrators). Stock moved from `#/` to `#/stock`; staff still land on Stock.
+- Breadcrumb links back to the home and to the module; the logo shows "ERP" at the ERP level.
+
 ## [0.6.24-WMS] — 2026-12-03
 
 Owner request: a complete frontend makeover using the impeccable, UI/UX Pro Max and Web Interface

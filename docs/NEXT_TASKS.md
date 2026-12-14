@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.24
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.25
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
@@ -6,7 +6,18 @@ other modules may proceed; environment verification and independent review defer
 full system is usable; no production release until the gate passes. Status per criterion:
 `docs/WMS_RELEASE_GATE.md`.
 
-## Now (owner request 2026-12-02) — WMS article and stock-screen changes
+## Now (owner request 2026-12-14) — Sales module (no invoicing)
+
+- **Done in v0.6.25:** ERP home for administrators — module menu + company dashboard
+  (ADR-0037).
+- **Next:** Sales module design (owner input first: customer types — garages, counter, other
+  shops, online — and which documents: quotes, orders, counter sales). Sales integrates with the
+  WMS only through its application services and events (`docs/EXTENDING_AUTOLEMON.md`): an order
+  creates a WMS outbound request and reserves stock. **No invoicing** until the in-house invoicing
+  module (AT certification, ATCUD, QR code, SAF-T, qualified signature) is planned as its own
+  project. The continuation prompt still says "WMS only": the owner should update it.
+
+## Earlier (owner request 2026-12-02) — WMS article and stock-screen changes
 
 - R1 article model — **done in v0.6.17** (ADR-0034).
 - R2 prices and receiving — **done in v0.6.18** (ADR-0035; margin = markup on cost, per article;
