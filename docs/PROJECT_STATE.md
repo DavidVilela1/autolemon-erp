@@ -1,8 +1,8 @@
-# Project state — AutoLemon ERP v0.6.26-WMS
+# Project state — AutoLemon ERP v0.6.27-WMS
 
 Owning module: repository. Last updated: 2026-12-14 (Europe/Lisbon). Archive:
-`AutoLemon-ERP-v0.6.26-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
-`AutoLemon-ERP-v0.6.26-WMS.zip.sha256` (a file cannot contain its own hash).
+`AutoLemon-ERP-v0.6.27-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
+`AutoLemon-ERP-v0.6.27-WMS.zip.sha256` (a file cannot contain its own hash).
 
 ## 1. Summary
 
@@ -15,6 +15,11 @@ is in v0.6.26. **Owner decision (2026-12-02):** WMS
 code-complete; development of other modules may proceed; environment verification and
 independent review deferred until the full system is usable; no production release until the gate
 passes.
+
+v0.6.27 (2026-12-14, owner request): **customer record** — price tables (administrators) instead
+of a discount per customer, country / district-region / city / street, salesperson, Fatura (with
+payment days) or Fatura-Recibo, plafond, visit log, last purchase and spend per year (ADR-0039).
+Migration 0017. Last payment and plafond enforcement wait for invoicing.
 
 v0.6.26 (2026-12-14, owner request): **Sales, first slice** — customers (NIF check, encrypted
 contacts, usual discount) and internal sales orders that reserve stock by creating and allocating
@@ -175,9 +180,16 @@ accessibility sweep, and the release gate as code.
 | Production infrastructure (WAF/ZTNA/TLS/private DB/backups/monitoring)                                 | Templates only — **NOT DEPLOYED / UNVERIFIED**                                                                              |
 | Load/performance                                                                                       | **Not run** — targets not agreed                                                                                            |
 | Administrator home and dashboard (ADR-0037)                                                            | Completed & tested (integration, unit, e2e + axe); traffic figures are per API process                                      |
+| Sales: customer record, price tables, visits, yearly spend (ADR-0039)                                  | Completed & tested (integration 8, e2e + axe); plafond not enforced and last payment empty until invoicing                  |
 | Sales slice 1: customers, internal orders reserving stock (ADR-0038)                                   | Completed & tested (integration incl. concurrent confirm, e2e + axe); no invoicing; owner/accountant confirmations pending  |
 
 ## 3. Migrations and rollback plan
+
+v0.6.27 adds **`0017_customer_terms.sql`**: `price_tables`, `customer_visits` (RLS by company),
+new customer columns (country, region, city, price table, salesperson, credit limit, invoice type
+and payment days with a check) and an index for confirmed orders per customer. Existing non-zero
+customer discounts become price tables. Additive; `customers.discount_pct` kept unused so that
+v0.6.26 still runs after a rollback.
 
 v0.6.26 adds **`0016_sales.sql`**: `customers`, `sales_orders`, `sales_order_lines` with RLS
 (company / warehouse) and composite foreign keys to warehouses, articles and WMS outbound
@@ -268,18 +280,18 @@ Environment: Ubuntu 24.04, Node **22.23.5**, pnpm **12.18.0**, PostgreSQL **16.1
 local cluster), 2 vCPU / 7.8 GB, Google Chrome for Testing for Playwright. Docker, PostgreSQL 18
 and Node 26 were not available here.
 
-| Command                                      | Result                                                                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm format:check` / `lint` / `typecheck`   | clean; documentation gate 168 files, 441 exported symbols                                                                                  |
-| `pnpm api:check`                             | OpenAPI matches code (128 paths)                                                                                                           |
-| `pnpm gate:check`                            | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                         |
-| `pnpm test:all`                              | exit 0 — unit 62, integration 86 (incl. `sales` 5, `dashboard` 4, `articles` 9, `prices` 5), security 122, e2e 2; no API/Vite process left |
-| `pnpm test:load` (smoke)                     | PASSED — 500 SKUs / 2 000 positions / 8 users: 177.2 req/s, 0 errors, 0 deadlocks                                                          |
-| `pnpm test:load -- --profile representative` | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)          |
-| `pnpm test:load -- --profile ledger-growth`  | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                    |
-| `pnpm security:scan`                         | all PASS incl. **gitleaks 8.24.3**; production audit clean; all-deps 2 moderate, dev-only, excepted (SEC-OPEN-009); SBOM 125 components    |
-| `pnpm backup:local` / `restore:smoke`        | written (off-site NOT CONFIGURED) / PASSED (1.7 s)                                                                                         |
-| `pnpm build`                                 | contracts + API + web (462 kB JS / 130 kB gzip; two self-hosted woff2 fonts, 53 kB)                                                        |
+| Command                                      | Result                                                                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm format:check` / `lint` / `typecheck`   | clean; documentation gate 170 files, 447 exported symbols                                                                                              |
+| `pnpm api:check`                             | OpenAPI matches code (132 paths)                                                                                                                       |
+| `pnpm gate:check`                            | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                                     |
+| `pnpm test:all`                              | exit 0 — unit 63, integration 89 (incl. `sales` 8, `dashboard` 4, `articles` 9, `prices` 5), security 122, e2e 2 (run twice); no API/Vite process left |
+| `pnpm test:load` (smoke)                     | PASSED — 500 SKUs / 2 000 positions / 8 users: 190.3 req/s, 0 errors, 0 deadlocks                                                                      |
+| `pnpm test:load -- --profile representative` | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)                      |
+| `pnpm test:load -- --profile ledger-growth`  | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                                |
+| `pnpm security:scan`                         | all PASS incl. **gitleaks 8.24.3**; production audit clean; all-deps 2 moderate, dev-only, excepted (SEC-OPEN-009); SBOM 125 components                |
+| `pnpm backup:local` / `restore:smoke`        | written (off-site NOT CONFIGURED) / PASSED (1.8 s)                                                                                                     |
+| `pnpm build`                                 | contracts + API + web (472 kB JS / 133 kB gzip; two self-hosted woff2 fonts, 53 kB)                                                                    |
 
 Not run here: Docker Compose stack, PostgreSQL 18, Node 26, CodeQL/Trivy (CI only), DAST, the
 stress profile (last run v0.6.8), load on production-equivalent hardware or over a network,
@@ -288,8 +300,8 @@ production control.
 
 ## 5. Clean-room verification from the ZIP
 
-Run 2026-12-14 on the v0.6.26 archive: copied only the ZIP + `.sha256` into an empty directory
-**whose path contains a space** (`/tmp/cr 32`) and followed `README-LOCAL-TESTING.md` "Without
+Run 2026-12-14 on the v0.6.27 archive: copied only the ZIP + `.sha256` into an empty directory
+**whose path contains a space** (`/tmp/cr 34`) and followed `README-LOCAL-TESTING.md` "Without
 Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database). Linux only; the Docker
 image build and Trivy image scan run only in CI (no Docker in this workspace).
 
@@ -298,8 +310,8 @@ image build and Trivy image scan run only in CI (no Docker in this workspace).
 | `sha256sum -c`                                              | OK                                                                                                    |
 | extract → `autolemon-erp/`                                  | OK — no `.env`, `node_modules`, `.git`, `invitations-dev.txt`, backups, artifacts, `*.pem` or digests |
 | `pnpm install --frozen-lockfile`                            | OK (Node 22.23.5, pnpm 12.18.0)                                                                       |
-| `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 16 migrations applied (0001…0016); seed OK                                                            |
-| `pnpm test:all` (format, lint, typecheck, OpenAPI, gate…)   | **exit 0** — unit 62, integration 86, security 122, e2e 2; no API/Vite process left afterwards        |
+| `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 17 migrations applied (0001…0017); seed OK                                                            |
+| `pnpm test:all` (format, lint, typecheck, OpenAPI, gate…)   | **exit 0** — unit 63, integration 89, security 122, e2e 2; no API/Vite process left afterwards        |
 | `pnpm security:scan` (as the CI verify job)                 | exit 0                                                                                                |
 | `pnpm backup:local` → `pnpm restore:smoke`                  | PASSED (2.1 s)                                                                                        |
 | `pnpm build`                                                | exit 0                                                                                                |

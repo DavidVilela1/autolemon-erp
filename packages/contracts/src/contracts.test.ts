@@ -7,12 +7,15 @@ import {
   ArticleRef,
   Barcode,
   Code,
+  CreateCustomerInput,
   CreateSalesOrderInput,
+  CustomerVisitInput,
   CreateSkuInput,
   DiscountPct,
   HolderRef,
   isValidNif,
   MarginPct,
+  Money,
   normaliseRef,
   Qty,
   SafeLine,
@@ -82,5 +85,23 @@ describe('sales contracts', () => {
       qty: '2',
       unitPrice: '9.90',
     });
+  });
+
+  it('checks customer terms: Fatura has payment days, Fatura-Recibo none; plafond in euros; visits not in the future', () => {
+    expect(
+      CreateCustomerInput.parse({ kind: 'BUSINESS', name: 'A', invoiceType: 'FATURA', paymentDays: '60', country: 'es' }),
+    ).toMatchObject({
+      paymentDays: 60,
+      country: 'ES',
+    });
+    expect(CreateCustomerInput.safeParse({ kind: 'BUSINESS', name: 'A', invoiceType: 'FATURA_RECIBO', paymentDays: 30 }).success).toBe(
+      false,
+    );
+    expect(CreateCustomerInput.safeParse({ kind: 'BUSINESS', name: 'A', discountPct: '10' }).success).toBe(false); // price tables now
+    expect(Money.parse('1500,5')).toBe('1500.5');
+    for (const bad of ['-1', '1.234', 'abc']) expect(Money.safeParse(bad).success).toBe(false);
+    expect(CustomerVisitInput.safeParse({ visitedOn: '2026-01-10', note: 'Apresentação de catálogo' }).success).toBe(true);
+    expect(CustomerVisitInput.safeParse({ visitedOn: '2999-01-01', note: 'x' }).success).toBe(false);
+    expect(CustomerVisitInput.safeParse({ visitedOn: '2026-01-10', note: '  ' }).success).toBe(false);
   });
 });

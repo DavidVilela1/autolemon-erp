@@ -170,3 +170,7 @@ flowchart LR
   holders of `sales.view` (owner to confirm; costs and margins stay admin-only).
 - Not addressed: customer data export/erasure requests (RGPD) — no screen yet; customer-facing
   documents are deliberately absent (certified-software rule).
+- v0.6.27 (ADR-0039): country/region/city in clear (search, grouping), street still encrypted;
+  visit notes are free text in clear (users told not to record sensitive data); price tables are
+  admin-only writes; a salesperson must be an active seller of the same company (service check +
+  composite FK); customer totals are aggregated across warehouses (numbers and dates only).

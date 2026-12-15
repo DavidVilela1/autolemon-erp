@@ -1,4 +1,4 @@
-# API — AutoLemon ERP v0.6.26
+# API — AutoLemon ERP v0.6.27
 
 Owning module: platform/http. The machine-readable spec is **generated from the code**:
 `docs/api/openapi.json` (OpenAPI 3.1, 89 operations). Regenerate with
@@ -153,18 +153,33 @@ series[]`), `system.database` (`pingMs, version, sizeMb, connections, cacheHitPc
   `system.users` (`active, admins, invited, disabled, withoutMfa, sessions`), `system.security`
   (24 h: `loginSuccess, loginFailure, accessDenied, openAlerts, auditChain, outbox`).
 
-## Sales (v0.6.26, ADR-0038) — module `sales`, no invoicing
+## Sales (v0.6.26–v0.6.27, ADR-0038, ADR-0039) — module `sales`, no invoicing
 
 Routes exist only with `ENABLED_MODULES` containing `sales` (default `wms,sales`). No
 Idempotency-Key header: confirm/cancel derive their WMS keys from the order.
 
-- `GET /api/sales/customers?q=&includeInactive=&limit=` (`sales.view`) → `[{ id, number, kind,
-name, taxId, discountPct, active }]`; `GET /api/sales/customers/{id}` adds `note` and the
-  decrypted `contact { phone, email, address }`.
+- `GET /api/sales/customers?q=&salespersonId=&includeInactive=&limit=` (`sales.view`; `q`
+  matches name, number, NIF or city) → `[{ id, number, kind, name, taxId, country, region, city,
+active, invoiceType, paymentDays, priceTableId, priceTable, discountPct, salespersonId,
+salesperson }]`.
+- `GET /api/sales/customers/{id}` → the above plus `note, creditLimit, createdAt`, decrypted
+  `contact { phone, email, address }`, `priceTable { id, name, discountPct }`, `salesperson { id,
+name }`, `lastVisit { visitedOn, note, by }`, `lastPurchase { number, at, total }`,
+  `lastPayment: null` (until invoicing), `spentThisYear`, `spentByYear[{ year, total, orders }]`
+  (confirmed orders with IVA, all warehouses, Europe/Lisbon calendar years).
 - `POST /api/sales/customers` / `PUT /api/sales/customers/{id}` (`sales.manage`): `{ kind:
-BUSINESS|PRIVATE, name, taxId?, contact?, discountPct?, note?, active? (PUT) }`. `taxId`: NIF
-  with a valid check digit (a leading `PT` is dropped) or an EU VAT number with its prefix; `409`
-  when another customer has it.
+BUSINESS|PRIVATE, name, taxId?, contact?, country? (ISO, default PT), region?, city?,
+priceTableId?, salespersonId?, creditLimit?, invoiceType? FATURA|FATURA_RECIBO (default),
+paymentDays? (FATURA only, default 30), note?, active? (PUT) }`; `null` clears a field on PUT.
+  `taxId`: NIF with a valid check digit (a leading `PT` is dropped) or an EU VAT number with its
+  prefix; `409` when another customer has it. Salesperson: a non-disabled admin or `sales.view`
+  holder (`400` otherwise); price table: active (`409` otherwise).
+- `GET|POST /api/sales/customers/{id}/visits` (`sales.view` / `sales.manage`): `{ visitedOn
+(YYYY-MM-DD, not in the future), note }`.
+- `GET /api/sales/price-tables` (`sales.view`) → `[{ id, name, discountPct, active, customers }]`;
+  `POST /api/sales/price-tables` `{ name, discountPct }` and `PUT …/{id}` `{ name?, discountPct?,
+active? }` — **administrators only**; `409` for a duplicate name.
+- `GET /api/sales/salespeople` (`sales.view`) → `[{ id, name }]`.
 - `GET /api/sales/w/{wh}/articles?q=` (`sales.view` + `wms.view`) → articles with `available`
   (free stock here), `salePrice` and `salePriceWithVat` (null when the article has no price).
 - `GET /api/sales/w/{wh}/orders?status=&customerId=&q=` → orders with `lines, net, vat, total`
@@ -173,7 +188,8 @@ BUSINESS|PRIVATE, name, taxId?, contact?, discountPct?, note?, active? (PUT) }`.
 lines[qtyRequested, qtyAllocated, qtyPicked, qtyDispatched, qtyShort] }`.
 - `POST …/orders` `{ customerId, lines[{ skuId, qty, unitPrice?, discountPct? }], note? }` →
   DRAFT (`400` for an article without a price and no `unitPrice`; `409 CUSTOMER_INACTIVE`).
-  `PUT …/orders/{id}/lines` replaces the lines of a DRAFT (`409 INVALID_STATE` otherwise).
+  `discountPct` defaults to the customer's active price table (0 without one). `PUT
+…/orders/{id}/lines` replaces the lines of a DRAFT (`409 INVALID_STATE` otherwise).
 - `POST …/orders/{id}/confirm` → creates and allocates the WMS outbound request; returns
   `{ outboundId, outboundNumber, lines[{ allocated, missing }] }`. Needs `wms.outbound.manage`
   (`403` otherwise). `POST …/orders/{id}/cancel` → also cancels the WMS request (`409` once

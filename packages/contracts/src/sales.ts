@@ -36,7 +36,7 @@ export const DiscountPct = z
   .transform((v) => (typeof v === 'number' ? String(v) : v.trim().replace(',', '.')))
   .refine((s) => /^\d{1,3}(\.\d{1,2})?$/.test(s) && Number(s) <= 100, 'Desconto inválido (0 a 100 %, máx. 2 casas decimais)');
 
-/** Contact details of a customer (stored encrypted as one value). */
+/** Phone, e-mail and street address of a customer (stored encrypted as one value). */
 export const CustomerContact = z
   .object({
     phone: SafeLine(40).optional(),
@@ -45,30 +45,83 @@ export const CustomerContact = z
   })
   .strict();
 
-/** New customer. */
+/** Amount in EUR, ≥ 0, up to 2 decimals (decimal comma accepted). */
+export const Money = z
+  .union([z.number(), z.string()])
+  .transform((v) => (typeof v === 'number' ? String(v) : v.trim().replace(',', '.')))
+  .refine((s) => /^\d{1,12}(\.\d{1,2})?$/.test(s), 'Valor inválido (euros, máx. 2 casas decimais)');
+
+/** ISO 3166-1 alpha-2 country code, e.g. PT, ES. */
+export const CountryCode = z
+  .string()
+  .trim()
+  .transform((s) => s.toUpperCase())
+  .refine((s) => /^[A-Z]{2}$/.test(s), 'País inválido (código de 2 letras, ex.: PT)');
+
+/** Fields shared by customer creation and change. `null` clears an optional link or value. */
+const customerFields = {
+  kind: z.enum(['BUSINESS', 'PRIVATE']),
+  name: SafeLine(120).refine((s) => s.length > 0, 'Nome obrigatório'),
+  taxId: TaxId.nullable(),
+  contact: CustomerContact,
+  country: CountryCode,
+  region: SafeLine(80),
+  city: SafeLine(80),
+  priceTableId: Uuid.nullable(),
+  salespersonId: Uuid.nullable(),
+  creditLimit: Money.nullable(),
+  /** FATURA: paid within `paymentDays` (default 30); FATURA_RECIBO: paid when issued. */
+  invoiceType: z.enum(['FATURA', 'FATURA_RECIBO']),
+  paymentDays: z.coerce.number().int().min(1).max(365),
+  note: SafeText(500),
+};
+const noDaysWithReceipt = (c: { invoiceType?: string; paymentDays?: number }) =>
+  !(c.invoiceType === 'FATURA_RECIBO' && c.paymentDays !== undefined);
+const daysMsg = { message: 'Fatura-Recibo é paga no ato: não tem prazo de pagamento', path: ['paymentDays'] };
+
+/** New customer (country defaults to PT, invoicing to Fatura-Recibo). */
 export const CreateCustomerInput = z
+  .object({ ...customerFields })
+  .partial()
+  .required({ kind: true, name: true })
+  .strict()
+  .refine(noDaysWithReceipt, daysMsg);
+
+/** Customer change: omitted fields stay as they are. */
+export const UpdateCustomerInput = z
+  .object({ ...customerFields, active: z.boolean() })
+  .partial()
+  .strict()
+  .refine(noDaysWithReceipt, daysMsg);
+
+/** New price table: a name and the discount it gives over the articles' sale price. */
+export const CreatePriceTableInput = z
+  .object({ name: SafeLine(80).refine((s) => s.length > 0, 'Nome obrigatório'), discountPct: DiscountPct })
+  .strict();
+
+/** Price table change. */
+export const UpdatePriceTableInput = z
   .object({
-    kind: z.enum(['BUSINESS', 'PRIVATE']),
-    name: SafeLine(120).refine((s) => s.length > 0, 'Nome obrigatório'),
-    taxId: TaxId.optional(),
-    contact: CustomerContact.optional(),
+    name: SafeLine(80)
+      .refine((s) => s.length > 0, 'Nome obrigatório')
+      .optional(),
     discountPct: DiscountPct.optional(),
-    note: SafeText(500).optional(),
+    active: z.boolean().optional(),
   })
   .strict();
 
-/** Customer change (fields omitted stay; `taxId: null` removes it). */
-export const UpdateCustomerInput = z
+/** A commercial visit to a customer (date, not in the future, and what happened). */
+export const CustomerVisitInput = z
   .object({
-    kind: z.enum(['BUSINESS', 'PRIVATE']).optional(),
-    name: SafeLine(120)
-      .refine((s) => s.length > 0, 'Nome obrigatório')
-      .optional(),
-    taxId: TaxId.nullable().optional(),
-    contact: CustomerContact.optional(),
-    discountPct: DiscountPct.optional(),
-    note: SafeText(500).optional(),
-    active: z.boolean().optional(),
+    visitedOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida (AAAA-MM-DD)')
+      // One day of slack: "today" in Lisbon can still be yesterday in UTC around midnight.
+      .refine(
+        (d) => !Number.isNaN(Date.parse(d)) && d <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+        'A data não pode ser futura',
+      ),
+    note: SafeText(1000).refine((s) => s.trim().length > 0, 'Descreva a visita'),
   })
   .strict();
 
@@ -76,6 +129,7 @@ export const UpdateCustomerInput = z
 export const CustomerQuery = z
   .object({
     q: SafeLine(80).optional(),
+    salespersonId: Uuid.optional(),
     includeInactive: z
       .enum(['true', 'false'])
       .transform((v) => v === 'true')
@@ -86,7 +140,8 @@ export const CustomerQuery = z
 
 /**
  * Sales order line. `unitPrice` (€ without IVA) defaults to the article's sale price; an
- * article without one needs it typed in. `discountPct` defaults to the customer's discount.
+ * article without one needs it typed in. `discountPct` defaults to the discount of the
+ * customer's price table (0 without one).
  */
 export const SalesLineInput = z
   .object({ skuId: Uuid, qty: Qty, unitPrice: UnitCost.optional(), discountPct: DiscountPct.optional() })

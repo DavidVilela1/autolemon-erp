@@ -1,4 +1,4 @@
-# Operations — AutoLemon ERP v0.6.26
+# Operations — AutoLemon ERP v0.6.27
 
 Owning module: operations. **Production deployment is not configured and not approved.** This
 document describes how the system is configured and operated, and what must exist first.

@@ -1,4 +1,4 @@
-# Manual do operador e do administrador — AutoLemon WMS v0.6.26
+# Manual do operador e do administrador — AutoLemon WMS v0.6.27
 
 Módulo responsável: WMS / formação. Público: operadores de armazém, chefes de armazém e
 administradores da empresa. Este manual descreve o que a aplicação faz **hoje**; não substitui a
@@ -72,9 +72,18 @@ chefe de armazém.
 
 ## 5a. Vendas (com a permissão _Vendas_)
 
-- **Clientes**: _Novo cliente_ → tipo, nome, NIF (verificado; estrangeiro com o prefixo do país,
-  ex.: `ESB12345678`), telefone, e-mail, morada (guardados cifrados) e _Desconto habitual_. Para
-  alterar, clique no número do cliente. Um cliente desativado não recebe encomendas.
+- **Tabelas de preços** (só Administradores): nome e desconto sobre o preço de venda (ex.:
+  _Oficinas_ 10 %, _Revenda_ 15 %). Mudar o desconto vale para as novas encomendas. Uma tabela
+  desativada deixa de poder ser escolhida.
+- **Clientes**: _Novo cliente_ → tipo, NIF (verificado; estrangeiro com o prefixo do país, ex.:
+  `ESB12345678`), nome; país, distrito/região, cidade, morada, telefone, e-mail (morada, telefone
+  e e-mail guardados cifrados); comercial, tabela de preços, faturação (_Fatura_ com prazo de
+  pagamento, 30 dias por omissão, ou _Fatura-Recibo_, paga no ato) e plafond. Clique num cliente
+  para ver a ficha: cliente desde, última visita, última compra, último pagamento (chega com a
+  faturação), gasto este ano e o histórico por ano (encomendas confirmadas, com IVA; o ano
+  recomeça a 1 de janeiro e os anteriores ficam). _Registar visita_ guarda a data e o que
+  aconteceu. Filtre a lista por comercial. Um cliente desativado não recebe encomendas.
+- O plafond ainda não bloqueia encomendas: o valor em dívida só existe com a faturação.
 - **Encomendas** (no armazém ativo): escolha o cliente → _Procurar artigo_ (mostra o stock
   disponível e o preço com IVA) → _Adicionar_ → ajuste quantidade, preço (vazio = preço do
   artigo) e desconto (vazio = desconto do cliente) → _Criar encomenda_ (rascunho). Depois

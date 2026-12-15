@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.26
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.27
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
@@ -12,6 +12,8 @@ full system is usable; no production release until the gate passes. Status per c
   (ADR-0037).
 - **Done in v0.6.26:** Sales slice 1 — customers and internal orders reserving stock through the
   WMS (ADR-0038).
+- **Done in v0.6.27:** price tables, customer address/salesperson/terms/plafond, visits, last
+  purchase and yearly spend (ADR-0039). Plafond enforcement and last payment wait for invoicing.
 - **Next (owner input needed):** customer types (garages, counter, other shops, online) and
   which flows come next — counter sale (order confirmed and dispatched in one go), delivery
   status back to the order, returns linked to orders, Sales figures on the home dashboard.

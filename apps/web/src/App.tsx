@@ -26,6 +26,7 @@ import {
   Network,
   Package,
   PackageSearch,
+  Percent,
   RefreshCw,
   ReceiptText,
   ScrollText,
@@ -49,7 +50,8 @@ import { InboundPage, PutawayPage } from './pages/Inbound';
 import { HomePage } from './pages/Home';
 import { CountsPage, ReplenishmentPage, ReturnsPage, TransfersPage } from './pages/Operations';
 import { OutboundPage } from './pages/Outbound';
-import { CustomersPage, SalesOrdersPage } from './pages/Sales';
+import { CustomersPage, PriceTablesPage } from './pages/Customers';
+import { SalesOrdersPage } from './pages/Sales';
 import { CorrectionsPage, ReportsPage } from './pages/Reports';
 import { LabelsPage, SkusPage } from './pages/Skus';
 import { StockPage } from './pages/Stock';
@@ -100,6 +102,15 @@ const ROUTES: RouteDef[] = [
     label: 'Clientes',
     perm: 'sales.view',
     render: () => <CustomersPage />,
+  },
+  {
+    path: '/vendas/tabelas',
+    icon: Percent,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Tabelas de preços',
+    admin: true,
+    render: () => <PriceTablesPage />,
   },
   {
     path: '/rececao',

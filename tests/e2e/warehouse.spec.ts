@@ -199,15 +199,32 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await page.getByRole('link', { name: 'Menu principal' }).click();
   await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Vendas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Encomendas' })).toBeVisible();
+  await go(page, 'Tabelas de preços', 'Tabelas de preços');
+  await page.getByRole('textbox', { name: 'Nome da tabela' }).fill('Oficinas');
+  await page.getByRole('textbox', { name: 'Desconto (%)' }).fill('10');
+  await page.getByRole('button', { name: 'Criar tabela' }).click();
+  await expect(page.getByText('Tabela criada.')).toBeVisible();
   await go(page, 'Clientes', 'Clientes');
+  await page.getByRole('button', { name: 'Novo cliente' }).click();
   await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Oficina E2E');
   await page.getByRole('textbox', { name: 'NIF' }).fill('123456780');
   await page.getByRole('button', { name: 'Criar cliente' }).click();
   await expect(page.getByRole('alert')).toContainText('NIF inválido'); // check digit
   await page.getByRole('textbox', { name: 'NIF' }).fill('123456789');
-  await page.getByRole('textbox', { name: 'Desconto habitual (%)' }).fill('10');
+  await page.getByLabel('Distrito / região').selectOption('Lisboa');
+  await page.getByRole('textbox', { name: 'Cidade' }).fill('Lisboa');
+  await page.getByLabel('Tabela de preços').selectOption({ label: 'Oficinas · 10 %' });
+  await page.getByLabel('Faturação').selectOption('FATURA');
+  await expect(page.getByRole('textbox', { name: 'Prazo de pagamento (dias)' })).toHaveValue('30');
   await page.getByRole('button', { name: 'Criar cliente' }).click();
   await expect(page.getByText('Cliente criado.')).toBeVisible();
+  const card = page.getByRole('region', { name: 'Cliente Oficina E2E' });
+  await expect(card).toContainText('Fatura · 30 dias');
+  await expect(card).toContainText('Oficinas · 10 % desc.');
+  await page.getByRole('textbox', { name: 'O que aconteceu' }).fill('Apresentação do catálogo');
+  await page.getByRole('button', { name: 'Registar visita' }).click();
+  await expect(page.getByText('Visita registada.')).toBeVisible();
+  await expect(page.getByText(/Apresentação do catálogo/).first()).toBeVisible();
   await go(page, 'Encomendas', 'Encomendas');
   await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Oficina E2E · NIF 123456789' });
   await page.getByRole('textbox', { name: 'Procurar artigo' }).fill('BRK-E2E');
@@ -300,7 +317,7 @@ test('passkey: register with step-up, sign in with it, step up with it (virtual 
   await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Vendas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Encomendas' })).toBeVisible();
-  await sweep(2);
+  await sweep(3);
 
   // Step-up with the passkey: regenerate recovery codes.
   await go(page, 'A minha conta', 'A minha conta');

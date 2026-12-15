@@ -1,4 +1,4 @@
-# AutoLemon ERP — v0.6.26 (WMS)
+# AutoLemon ERP — v0.6.27 (WMS)
 
 Secure TypeScript ERP foundation with a **fully autonomous Warehouse Management System** for
 automotive-parts shops and distributors in Portugal (UI in pt-PT). Modular monolith: NestJS 12 +
@@ -21,9 +21,11 @@ Fastify API, React 19 SPA, PostgreSQL.
   rotation, hash-chained security audit log, idempotent commands, transactional outbox,
   module registry (WMS core; Sales optional via `ENABLED_MODULES`); administrator home with the
   module menu and a company dashboard (ADR-0037).
-- **Sales (first slice, ADR-0038):** customers (NIF check, encrypted contacts, usual discount)
-  and **internal** sales orders that price lines from the article and reserve stock by creating
-  a WMS outbound request. No invoicing and no documents to hand to customers.
+- **Sales (ADR-0038, ADR-0039):** customers (NIF check, encrypted contacts, country / district /
+  city, salesperson, price table, Fatura or Fatura-Recibo with payment days, plafond, visit log,
+  last purchase and yearly spend); price tables (administrators); **internal** sales orders that
+  price lines from the article and the customer's table and reserve stock by creating a WMS
+  outbound request. No invoicing and no documents to hand to customers.
 - **WMS:** warehouse topology (zones → aisles → racks → shelves → bins, direct locations,
   staging/inspection/quarantine/dispatch) and movable boxes; unlimited stock positions per SKU;
   append-only ledger; reservations; receiving (expected/unplanned, partial, shortages, damage);
@@ -39,8 +41,8 @@ Fastify API, React 19 SPA, PostgreSQL.
 
 ## Quick start
 
-Release archive: `AutoLemon-ERP-v0.6.26-WMS.zip` (root folder `autolemon-erp/`, SHA-256 in
-`AutoLemon-ERP-v0.6.26-WMS.zip.sha256`).
+Release archive: `AutoLemon-ERP-v0.6.27-WMS.zip` (root folder `autolemon-erp/`, SHA-256 in
+`AutoLemon-ERP-v0.6.27-WMS.zip.sha256`).
 
 Prerequisites: Node.js ≥ 22.12 (Node 26 LTS recommended; verified on 22.23.4), pnpm **12.18.0**,
 Docker (Engine/Desktop) for PostgreSQL 18. Full commands for macOS/Linux and Windows PowerShell:

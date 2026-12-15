@@ -4,18 +4,21 @@
  * and the WMS services it calls re-check theirs.
  * @module sales/http
  *
- * Company-level:   /api/sales/customers
+ * Company-level:   /api/sales/customers[/:id/visits], /api/sales/price-tables, /api/sales/salespeople
  * Warehouse-level: /api/sales/w/:wh/orders, /api/sales/w/:wh/articles
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
 import {
   CreateCustomerInput,
+  CreatePriceTableInput,
   CreateSalesOrderInput,
   CustomerQuery,
+  CustomerVisitInput,
   ReplaceSalesLinesInput,
   SalesArticleQuery,
   SalesOrderQuery,
   UpdateCustomerInput,
+  UpdatePriceTableInput,
 } from '@autolemon/contracts';
 import { SERVICES, type Services } from '../composition.js';
 import { actorOf, type AppRequest, parse, uuidParam } from './http-util.js';
@@ -25,7 +28,31 @@ import { actorOf, type AppRequest, parse, uuidParam } from './http-util.js';
 export class SalesController {
   constructor(@Inject(SERVICES) private readonly s: Services) {}
 
-  /** Customers (search by name, number or NIF). */
+  /** Price tables. */
+  @Get('price-tables')
+  priceTables(@Req() req: AppRequest) {
+    return this.s.sales.priceTables(actorOf(req));
+  }
+
+  /** New price table (administrators). */
+  @Post('price-tables')
+  createPriceTable(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.sales.createPriceTable(actorOf(req), parse(CreatePriceTableInput, body));
+  }
+
+  /** Change a price table (administrators). */
+  @Put('price-tables/:id')
+  updatePriceTable(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.sales.updatePriceTable(actorOf(req), uuidParam(id), parse(UpdatePriceTableInput, body));
+  }
+
+  /** People who can be a customer's salesperson. */
+  @Get('salespeople')
+  salespeople(@Req() req: AppRequest) {
+    return this.s.sales.salespeople(actorOf(req));
+  }
+
+  /** Customers (search by name, number, NIF or city; filter by salesperson). */
   @Get('customers')
   customers(@Req() req: AppRequest, @Query() q: unknown) {
     return this.s.sales.customers(actorOf(req), parse(CustomerQuery, q));
@@ -47,6 +74,18 @@ export class SalesController {
   @Put('customers/:id')
   updateCustomer(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
     return this.s.sales.updateCustomer(actorOf(req), uuidParam(id), parse(UpdateCustomerInput, body));
+  }
+
+  /** Visits to a customer. */
+  @Get('customers/:id/visits')
+  visits(@Req() req: AppRequest, @Param('id') id: string) {
+    return this.s.sales.visits(actorOf(req), uuidParam(id));
+  }
+
+  /** Record a visit to a customer. */
+  @Post('customers/:id/visits')
+  addVisit(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.sales.addVisit(actorOf(req), uuidParam(id), parse(CustomerVisitInput, body));
   }
 
   /** Articles for an order line: free stock here and sale price. */

@@ -1,6 +1,7 @@
 /**
- * @file Sales module, first slice (ADR-0038): customers (NIF, encrypted contact, isolation),
- * internal orders (default prices and discounts, amounts, IVA), confirmation through the WMS
+ * @file Sales module (ADR-0038, ADR-0039): customers (NIF, encrypted contact, price tables,
+ * salesperson, address, terms, visits, activity, isolation), internal orders (default prices and
+ * price-table discounts, amounts, IVA), confirmation through the WMS
  * (outbound request + reservation, idempotent under concurrent confirms), cancellation and the
  * permission split between Sales and WMS. Real HTTP API + PostgreSQL.
  * @module tests/integration
@@ -16,6 +17,7 @@ let w2: string;
 let priced: string; // cost 10 €, margin 30 % → 13,00 € + IVA = 15,99 €
 let unpriced: string; // no margin → no sale price
 let seller: Client; // sales.manage + WMS view/outbound in W1
+let garages: string; // price table "Oficinas", 10 %
 
 const so = (wh: string, path = '') => `/api/sales/w/${wh}/orders${path}`;
 const free = async (skuId: string) =>
@@ -45,6 +47,7 @@ beforeAll(async () => {
     }),
   );
   seller = await staff(t, A, w1, ['sales.view', 'sales.manage', 'wms.view', 'wms.outbound.manage']);
+  garages = ok(await A.admin.post('/api/sales/price-tables', { name: 'Oficinas', discountPct: '10' })).id;
 });
 afterAll(async () => {
   await t?.close();
@@ -58,8 +61,14 @@ describe('Customers', () => {
         kind: 'BUSINESS',
         name: 'Oficina Central, Lda.',
         taxId: 'PT 123 456 789',
-        contact: { phone: '+351 210 000 000', email: 'oficina@example.test' },
-        discountPct: '10',
+        contact: { phone: '+351 210 000 000', email: 'oficina@example.test', address: 'Rua A 1, 1000-001' },
+        country: 'pt',
+        region: 'Lisboa',
+        city: 'Lisboa',
+        priceTableId: garages,
+        salespersonId: seller.userId,
+        creditLimit: '5000',
+        invoiceType: 'FATURA',
       }),
     );
     expect(c.number).toBe('CLI-GERAL-000001');
@@ -68,11 +77,27 @@ describe('Customers', () => {
     expect(stored.rows[0].tax_id).toBe('123456789');
     expect(stored.rows[0].contact_enc).toMatch(/^alenc1\./); // never stored in clear
     expect(stored.rows[0].contact_enc).not.toContain('oficina@');
-    expect(ok(await seller.get(`/api/sales/customers/${c.id}`))).toMatchObject({
+    const detail = ok(await seller.get(`/api/sales/customers/${c.id}`));
+    expect(detail).toMatchObject({
       name: 'Oficina Central, Lda.',
-      discountPct: '10.00',
-      contact: { phone: '+351 210 000 000', email: 'oficina@example.test' },
+      country: 'PT',
+      region: 'Lisboa',
+      city: 'Lisboa',
+      contact: { phone: '+351 210 000 000', email: 'oficina@example.test', address: 'Rua A 1, 1000-001' },
+      priceTable: { id: garages, name: 'Oficinas', discountPct: '10.00' },
+      salesperson: { id: seller.userId, name: 'Operador Teste' },
+      creditLimit: '5000.00',
+      invoiceType: 'FATURA',
+      paymentDays: 30, // Fatura: 30 days unless told otherwise
+      lastVisit: null,
+      lastPurchase: null,
+      lastPayment: null,
+      spentThisYear: '0',
+      spentByYear: [],
     });
+    expect(detail.createdAt).toBeTruthy();
+    expect(ok(await seller.get(`/api/sales/customers?salespersonId=${seller.userId}`)).map((x: { id: string }) => x.id)).toEqual([c.id]);
+    expect(ok(await seller.get('/api/sales/customers?q=lisboa'))[0]).toMatchObject({ priceTable: 'Oficinas', discountPct: '10.00' });
     expect(ok(await seller.get('/api/sales/customers?q=123456')).map((x: { id: string }) => x.id)).toEqual([c.id]);
     expect(ok(await seller.get('/api/sales/customers?q=central')).map((x: { id: string }) => x.id)).toEqual([c.id]);
     expect(ok(await B.admin.get('/api/sales/customers'))).toEqual([]);
@@ -83,6 +108,58 @@ describe('Customers', () => {
     const viewer = await staff(t, A, w1, ['sales.view']);
     expect((await viewer.get('/api/sales/customers')).status).toBe(200);
     expect((await viewer.post('/api/sales/customers', { kind: 'PRIVATE', name: 'Y' })).status).toBe(403);
+    // A salesperson must be a non-disabled user with access to Sales (invited ones count).
+    expect((await seller.put(`/api/sales/customers/${c.id}`, { salespersonId: clerk.userId })).status).toBe(400);
+    expect(ok(await seller.get('/api/sales/salespeople')).map((u: { id: string }) => u.id)).toEqual(
+      expect.arrayContaining([seller.userId, viewer.userId]),
+    );
+    // A newly invited seller can be assigned before signing in; a deactivated one cannot.
+    const invited = ok(
+      await A.admin.post('/api/admin/users', {
+        email: 'vendedor@example.test',
+        displayName: 'Vendedor Novo',
+        role: 'STAFF',
+        warehouseId: w1,
+        permissions: ['sales.view'],
+      }),
+    ).id;
+    ok(await seller.put(`/api/sales/customers/${c.id}`, { salespersonId: invited }));
+    ok(await A.admin.post(`/api/admin/users/${invited}/deactivate`));
+    expect((await seller.put(`/api/sales/customers/${c.id}`, { salespersonId: invited })).status).toBe(400);
+    ok(await seller.put(`/api/sales/customers/${c.id}`, { salespersonId: seller.userId }));
+    // Fatura-Recibo is paid on the spot: no payment days.
+    ok(await seller.put(`/api/sales/customers/${c.id}`, { invoiceType: 'FATURA_RECIBO' }));
+    expect(ok(await seller.get(`/api/sales/customers/${c.id}`))).toMatchObject({ invoiceType: 'FATURA_RECIBO', paymentDays: null });
+    expect((await seller.put(`/api/sales/customers/${c.id}`, { invoiceType: 'FATURA_RECIBO', paymentDays: 30 })).status).toBe(400);
+    ok(await seller.put(`/api/sales/customers/${c.id}`, { invoiceType: 'FATURA', paymentDays: 60 }));
+    expect(ok(await seller.get(`/api/sales/customers/${c.id}`)).paymentDays).toBe(60);
+  });
+
+  it('keeps price tables to administrators and refuses inactive ones', async () => {
+    expect((await seller.post('/api/sales/price-tables', { name: 'Amigos', discountPct: '50' })).status).toBe(403);
+    expect((await A.admin.post('/api/sales/price-tables', { name: 'oficinas', discountPct: '5' })).status).toBe(409); // same name
+    const old = ok(await A.admin.post('/api/sales/price-tables', { name: 'Antiga', discountPct: '5' })).id;
+    ok(await A.admin.put(`/api/sales/price-tables/${old}`, { active: false }));
+    expect((await seller.post('/api/sales/customers', { kind: 'PRIVATE', name: 'Z', priceTableId: old })).status).toBe(409);
+    expect(ok(await seller.get('/api/sales/price-tables')).find((p: { id: string }) => p.id === garages)).toMatchObject({
+      customers: 1,
+      active: true,
+    });
+    expect(ok(await B.admin.get('/api/sales/price-tables'))).toEqual([]);
+  });
+
+  it('records visits and shows the last one', async () => {
+    const id = ok(await seller.get('/api/sales/customers?q=central'))[0].id;
+    ok(await seller.post(`/api/sales/customers/${id}/visits`, { visitedOn: '2026-11-03', note: 'Primeira visita' }));
+    ok(await seller.post(`/api/sales/customers/${id}/visits`, { visitedOn: '2026-12-01', note: 'Pediu catálogo de travões' }));
+    expect((await seller.post(`/api/sales/customers/${id}/visits`, { visitedOn: '2999-01-01', note: 'x' })).status).toBe(400);
+    expect((await B.admin.post(`/api/sales/customers/${id}/visits`, { visitedOn: '2026-12-01', note: 'x' })).status).toBe(404);
+    expect(ok(await seller.get(`/api/sales/customers/${id}`)).lastVisit).toEqual({
+      visitedOn: '2026-12-01',
+      note: 'Pediu catálogo de travões',
+      by: 'Operador Teste',
+    });
+    expect(ok(await seller.get(`/api/sales/customers/${id}/visits`))).toHaveLength(2);
   });
 });
 
@@ -167,6 +244,29 @@ describe('Internal sales orders', () => {
     ok(await A.admin.put(`/api/sales/customers/${customer}`, { active: false }));
     expect((await seller.post(so(w1), { customerId: customer, lines: [{ skuId: priced, qty: 1 }] })).status).toBe(409);
     ok(await A.admin.put(`/api/sales/customers/${customer}`, { active: true }));
+  });
+
+  it('shows the last purchase and the spend per calendar year (kept for past years)', async () => {
+    const year = Number(new Date().toLocaleString('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric' }));
+    const order = async () => {
+      const o = ok(await seller.post(so(w1), { customerId: customer, lines: [{ skuId: priced, qty: 1 }] }));
+      ok(await seller.post(so(w1, `/${o.id}/confirm`)));
+      return o;
+    };
+    const older = await order(); // moved to last year below
+    const latest = await order();
+    await t.owner.query(`UPDATE sales_orders SET confirmed_at = make_timestamptz($2, 6, 1, 12, 0, 0, 'Europe/Lisbon') WHERE id = $1`, [
+      older.id,
+      year - 1,
+    ]);
+    const c = ok(await seller.get(`/api/sales/customers/${customer}`));
+    // 1 × 13,00 − 10 % = 11,70 + IVA 2,69 = 14,39 each; cancelled orders never count.
+    expect(c.lastPurchase).toMatchObject({ number: latest.number, total: '14.39' });
+    expect(c.spentThisYear).toBe('14.39');
+    expect(c.spentByYear).toEqual([
+      { year, total: '14.39', orders: 1 },
+      { year: year - 1, total: '14.39', orders: 1 },
+    ]);
   });
 
   it('lists the module for the administrator home', async () => {

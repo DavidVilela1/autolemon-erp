@@ -2,6 +2,36 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.27-WMS] — 2026-12-14
+
+Owner request: price tables instead of a discount per customer; address as country /
+district-region / city / address; a salesperson per customer; last visit, last purchase, last
+payment, creation date, spend per year (restarting each 1 January, history kept), plafond, and
+invoicing type Fatura (30 days) or Fatura-Recibo (ADR-0039). Migration **0017** (additive).
+
+### Added
+
+- **Price tables** (administrators): name + discount over the sale price; customers link to one;
+  new order lines take its discount. Existing per-customer discounts become tables
+  "Desconto N %".
+- **Customer record**: country (default PT), district/region (list of PT districts and autonomous
+  regions), city, street address (encrypted with phone/e-mail), salesperson (admin or `sales.view`
+  holder, not disabled; invited counts), price table, Fatura (payment days, default 30) or Fatura-Recibo, plafond,
+  creation date.
+- **Activity**: last visit, last purchase, spend this year and per past year (confirmed orders
+  with IVA, all warehouses), last payment ("none yet" until invoicing).
+- **Visits** log per customer (date, what happened, who).
+- Customer list: search by city too, filter by salesperson; columns city, salesperson, table.
+- Web: Clientes rebuilt (list + record + edit form + visits); Tabelas de preços screen.
+- Seed: tables Oficinas 10 % and Revenda 15 %, terms and a visit.
+- Tests: `sales.test.ts` 8 (price tables, salesperson rule, terms, visits, yearly spend across
+  years), contract tests; e2e creates a table, a customer with terms and a visit.
+
+### Changed
+
+- `discountPct` is no longer accepted on customers (use a price table). `customers.discount_pct`
+  stays in the database, unused, for rollback.
+
 ## [0.6.26-WMS] — 2026-12-14
 
 Owner request: "keep developing the sales module" (no invoicing). First Sales slice: customers

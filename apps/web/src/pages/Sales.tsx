@@ -1,6 +1,6 @@
 /**
- * @file Sales module screens (ADR-0038): internal orders ("Encomendas") that reserve stock in the
- * active warehouse, and customers ("Clientes"). No invoices and nothing to hand to a customer.
+ * @file Sales orders screen (ADR-0038): internal orders ("Encomendas") that reserve stock in the
+ * active warehouse. No invoices and nothing to hand to a customer. Customers: Customers.tsx.
  * @module web/pages
  */
 import { useEffect, useState } from 'react';
@@ -9,18 +9,14 @@ import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, S
 import { useSession } from '../session';
 import { docStatusLabel, docStatusTone } from '../wms-data';
 
+/** Customer as listed by the API (discount = its price table's). */
 interface Customer {
   id: string;
-  number: string;
-  kind: 'BUSINESS' | 'PRIVATE';
   name: string;
   taxId: string | null;
+  priceTable: string | null;
   discountPct: string;
   active: boolean;
-}
-interface CustomerDetail extends Customer {
-  note: string | null;
-  contact: { phone?: string; email?: string; address?: string };
 }
 interface Article {
   id: string;
@@ -291,8 +287,10 @@ export function SalesOrdersPage() {
                   required
                   options={(customers.data ?? []).filter((c) => c.active).map((c) => ({ value: c.id, label: customerLabel(c) }))}
                 />
-                {customer && Number(customer.discountPct) > 0 && (
-                  <p className="text-[13px] text-ink-soft">Desconto habitual deste cliente: {fmtQty(customer.discountPct)} %.</p>
+                {customer?.priceTable && (
+                  <p className="text-[13px] text-ink-soft">
+                    Tabela de preços {customer.priceTable}: {fmtQty(customer.discountPct)} % de desconto.
+                  </p>
                 )}
                 <ArticlePicker wh={wh} onPick={add} />
                 <LinesEditor lines={lines} setLines={setLines} discount={customer?.discountPct ?? '0'} />
@@ -402,151 +400,5 @@ function OrderPanel({
         )}
       </Panel>
     </section>
-  );
-}
-
-/** Customers of the company. */
-export function CustomersPage() {
-  const { can } = useSession();
-  const manage = can('sales.manage');
-  const [q, setQ] = useState('');
-  const list = useLoad(
-    () => api<Customer[]>('GET', `/api/sales/customers?includeInactive=true${q ? `&q=${encodeURIComponent(q)}` : ''}`),
-    [q],
-  );
-  const [editId, setEditId] = useState<string>();
-  const empty = { kind: 'BUSINESS', name: '', taxId: '', phone: '', email: '', address: '', discountPct: '', note: '', active: true };
-  const [f, setF] = useState(empty);
-  const a = useAction();
-  const open = async (id: string) => {
-    const c = await api<CustomerDetail>('GET', `/api/sales/customers/${id}`);
-    setEditId(id);
-    setF({
-      kind: c.kind,
-      name: c.name,
-      taxId: c.taxId ?? '',
-      phone: c.contact.phone ?? '',
-      email: c.contact.email ?? '',
-      address: c.contact.address ?? '',
-      discountPct: c.discountPct.replace('.', ','),
-      note: c.note ?? '',
-      active: c.active,
-    });
-  };
-  const body = () => ({
-    kind: f.kind,
-    name: f.name,
-    contact: { phone: f.phone, email: f.email, address: f.address },
-    discountPct: f.discountPct || '0',
-    note: f.note,
-    ...(editId ? { taxId: f.taxId || null, active: f.active } : f.taxId ? { taxId: f.taxId } : {}),
-  });
-  return (
-    <Page title="Clientes" purpose="Clientes da empresa, com NIF, contactos e desconto habitual aplicado às encomendas.">
-      {a.error !== undefined && <ErrorNotice error={a.error} />}
-      {a.message && <Notice kind="ok">{a.message}</Notice>}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel title="Lista">
-          <div className="mb-3 max-w-sm">
-            <Field label="Procurar cliente" value={q} onChange={setQ} placeholder="Nome, número ou NIF…" />
-          </div>
-          {list.loading ? (
-            <Loading />
-          ) : (
-            <Table
-              rows={list.data ?? []}
-              rowKey={(c) => c.id}
-              empty="Sem clientes."
-              cols={[
-                {
-                  h: 'Número',
-                  c: (c) => (
-                    <Button variant="ghost" small onClick={() => void a.run(() => open(c.id))}>
-                      <span className="font-mono whitespace-nowrap">{c.number}</span>
-                    </Button>
-                  ),
-                },
-                { h: 'Nome', c: (c) => c.name },
-                { h: 'NIF', c: (c) => c.taxId ?? '—' },
-                { h: 'Tipo', c: (c) => (c.kind === 'BUSINESS' ? 'Empresa' : 'Particular') },
-                { h: 'Desconto', c: (c) => `${fmtQty(c.discountPct)} %`, num: true },
-                { h: 'Estado', c: (c) => (c.active ? <Pill tone="ok">Ativo</Pill> : <Pill>Desativado</Pill>) },
-              ]}
-            />
-          )}
-        </Panel>
-        {manage && (
-          <Panel title={editId ? 'Editar cliente' : 'Novo cliente'}>
-            <Form
-              className="space-y-3"
-              onSubmit={() =>
-                void a.run(
-                  async () => {
-                    if (editId) await api('PUT', `/api/sales/customers/${editId}`, body());
-                    else await api('POST', '/api/sales/customers', body());
-                    setEditId(undefined);
-                    setF(empty);
-                    list.reload();
-                  },
-                  editId ? 'Cliente guardado.' : 'Cliente criado.',
-                )
-              }
-            >
-              <Select
-                label="Tipo"
-                value={f.kind}
-                onChange={(v) => setF({ ...f, kind: v })}
-                options={[
-                  { value: 'BUSINESS', label: 'Empresa' },
-                  { value: 'PRIVATE', label: 'Particular' },
-                ]}
-              />
-              <Field label="Nome" value={f.name} onChange={(v) => setF({ ...f, name: v })} required maxLength={120} />
-              <Field
-                label="NIF"
-                value={f.taxId}
-                onChange={(v) => setF({ ...f, taxId: v })}
-                maxLength={30}
-                hint="9 dígitos; estrangeiro com o prefixo do país"
-              />
-              <Field label="Telefone" value={f.phone} onChange={(v) => setF({ ...f, phone: v })} maxLength={40} autoComplete="off" />
-              <Field
-                label="E-mail"
-                type="email"
-                value={f.email}
-                onChange={(v) => setF({ ...f, email: v })}
-                maxLength={120}
-                autoComplete="off"
-              />
-              <Field label="Morada" value={f.address} onChange={(v) => setF({ ...f, address: v })} maxLength={300} autoComplete="off" />
-              <Field
-                label="Desconto habitual (%)"
-                value={f.discountPct}
-                onChange={(v) => setF({ ...f, discountPct: v })}
-                inputMode="decimal"
-                maxLength={6}
-              />
-              <Field label="Nota" value={f.note} onChange={(v) => setF({ ...f, note: v })} maxLength={500} />
-              {editId && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-                  Ativo (pode receber encomendas)
-                </label>
-              )}
-              <div className="flex gap-2">
-                <Button type="submit" disabled={a.busy}>
-                  {editId ? 'Guardar cliente' : 'Criar cliente'}
-                </Button>
-                {editId && (
-                  <Button variant="secondary" onClick={() => (setEditId(undefined), setF(empty))}>
-                    Cancelar edição
-                  </Button>
-                )}
-              </div>
-            </Form>
-          </Panel>
-        )}
-      </div>
-    </Page>
   );
 }

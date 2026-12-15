@@ -1,6 +1,6 @@
 {
   "name": "@autolemon/contracts",
-  "version": "0.6.26",
+  "version": "0.6.27",
   "private": true,
   "type": "module",
   "description": "Shared Zod contracts (API DTOs, enums, permission names) used by API and web.",

@@ -17,18 +17,22 @@ import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
   type CreateCustomerInput,
+  type CreatePriceTableInput,
   type CreateSalesOrderInput,
+  type CustomerContact,
   type CustomerQuery,
+  type CustomerVisitInput,
   type ReplaceSalesLinesInput,
   type SalesOrderQuery,
   StockArticleQuery,
   type UpdateCustomerInput,
+  type UpdatePriceTableInput,
   VAT_RATE,
 } from '@autolemon/contracts';
 import { Conflict, NotFound, ValidationFailed } from '../common/errors.js';
 import type { Database, TenantScope, Tx } from '../db/database.js';
 import { one, row, rows } from '../db/database.js';
-import { type Actor, companyScope, hasPermission, requirePermission, warehouseScope } from '../platform/authz/actor.js';
+import { type Actor, companyScope, hasPermission, requireAdmin, requirePermission, warehouseScope } from '../platform/authz/actor.js';
 import type { FieldCrypto } from '../platform/crypto/field-crypto.js';
 import type { OutboundService } from '../wms/outbound.service.js';
 import type { SkuService } from '../wms/sku.service.js';
@@ -44,6 +48,14 @@ const NET = sql`round(l.qty * l.unit_price * (1 - l.discount_pct / 100), 2)`;
 const VAT = sql`round(${NET} * l.vat_pct / 100, 2)`;
 const TOTALS = sql`SELECT count(*)::int AS lines, coalesce(sum(${NET}), 0)::text AS net, coalesce(sum(${VAT}), 0)::text AS vat,
   coalesce(sum(${NET} + ${VAT}), 0)::text AS total FROM sales_order_lines l WHERE l.order_id = o.id`;
+
+/**
+ * Users who may be a customer's salesperson: not disabled (an invited seller can be assigned
+ * before their first sign-in) and administrators or holders of sales.view.
+ */
+const SALESPEOPLE = sql`SELECT u.id, u.display_name AS name FROM users u
+  WHERE u.company_id = app_company() AND u.status IN ('ACTIVE', 'INVITED')
+    AND (u.role = 'ADMIN' OR EXISTS (SELECT 1 FROM user_permissions up WHERE up.user_id = u.id AND up.permission = 'sales.view'))`;
 
 /** Next number of a per-company document series (same `doc_sequences` table as the WMS). */
 async function nextNumber(tx: Tx, companyId: string, scope: string, docType: string): Promise<string> {
@@ -66,74 +78,180 @@ export class SalesService {
     private readonly outbound: OutboundService,
   ) {}
 
+  // ---------------------------------------------------------------- price tables and salespeople
+
+  /** Price tables (active first) with how many customers use each. */
+  async priceTables(actor: Actor) {
+    requirePermission(actor, 'sales.view');
+    return this.database.tenantTx(companyScope(actor), (tx) =>
+      rows(
+        tx,
+        sql`SELECT p.id, p.name, p.discount_pct::text AS "discountPct", p.active,
+              (SELECT count(*)::int FROM customers c WHERE c.price_table_id = p.id) AS customers
+            FROM price_tables p ORDER BY p.active DESC, p.name_norm`,
+      ),
+    );
+  }
+
+  /** New price table. Commercial policy: administrators only (like margins, ADR-0035). */
+  async createPriceTable(actor: Actor, input: z.infer<typeof CreatePriceTableInput>) {
+    requireAdmin(actor);
+    return this.database.tenantTx(companyScope(actor), (tx) =>
+      one<{ id: string }>(
+        tx,
+        sql`INSERT INTO price_tables (company_id, name, discount_pct) VALUES (${actor.companyId}, ${input.name}, ${input.discountPct}::numeric)
+            RETURNING id`,
+      ),
+    );
+  }
+
+  /** Price table change (administrators only). New orders use the new discount; existing ones keep theirs. */
+  async updatePriceTable(actor: Actor, id: string, input: z.infer<typeof UpdatePriceTableInput>) {
+    requireAdmin(actor);
+    return this.database.tenantTx(companyScope(actor), async (tx) => {
+      const r = await row<{ id: string }>(
+        tx,
+        sql`UPDATE price_tables SET name = coalesce(${input.name ?? null}, name),
+              discount_pct = coalesce(${input.discountPct ?? null}::numeric, discount_pct),
+              active = coalesce(${input.active ?? null}::boolean, active), updated_at = now()
+            WHERE id = ${id} RETURNING id`,
+      );
+      if (!r) throw new NotFound('Tabela de preços');
+      return r;
+    });
+  }
+
+  /** People who can be a customer's salesperson (see SALESPEOPLE). */
+  async salespeople(actor: Actor) {
+    requirePermission(actor, 'sales.view');
+    return this.database.tenantTx(companyScope(actor), (tx) => rows(tx, sql`${SALESPEOPLE} ORDER BY u.display_name`));
+  }
+
   // ---------------------------------------------------------------- customers (company-wide)
 
-  /** Customers by name, number or tax id (no contact details in lists). */
+  /** Customers by name, number, NIF or city, optionally of one salesperson (no contact details). */
   async customers(actor: Actor, f: z.infer<typeof CustomerQuery>) {
     requirePermission(actor, 'sales.view');
     const like = f.q ? `%${f.q.toUpperCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     return this.database.tenantTx(companyScope(actor), (tx) =>
       rows(
         tx,
-        sql`SELECT id, number, kind, name, tax_id AS "taxId", discount_pct::text AS "discountPct", active
-            FROM customers
-            WHERE (${f.includeInactive ?? false} OR active)
-              AND (${like}::text IS NULL OR name_norm LIKE ${like} OR number LIKE ${like} OR tax_id LIKE ${like})
-            ORDER BY name_norm LIMIT ${f.limit}`,
+        sql`SELECT c.id, c.number, c.kind, c.name, c.tax_id AS "taxId", c.country, c.region, c.city, c.active,
+              c.invoice_type AS "invoiceType", c.payment_days AS "paymentDays",
+              p.id AS "priceTableId", p.name AS "priceTable", coalesce(p.discount_pct, 0)::text AS "discountPct",
+              u.id AS "salespersonId", u.display_name AS salesperson
+            FROM customers c LEFT JOIN price_tables p ON p.id = c.price_table_id LEFT JOIN users u ON u.id = c.salesperson_id
+            WHERE (${f.includeInactive ?? false} OR c.active)
+              AND (${f.salespersonId ?? null}::uuid IS NULL OR c.salesperson_id = ${f.salespersonId ?? null})
+              AND (${like}::text IS NULL OR c.name_norm LIKE ${like} OR c.number LIKE ${like} OR c.tax_id LIKE ${like}
+                   OR upper(c.city) LIKE ${like})
+            ORDER BY c.name_norm LIMIT ${f.limit}`,
       ),
     );
   }
 
-  /** One customer with decrypted contact details. */
+  /**
+   * One customer: master data, decrypted contact, commercial terms and activity — last visit,
+   * last purchase, last payment and spend per calendar year (Europe/Lisbon). Purchases are
+   * confirmed orders of every warehouse; only totals, numbers and dates leave this method.
+   */
   async customer(actor: Actor, id: string) {
     requirePermission(actor, 'sales.view');
-    return this.database.tenantTx(companyScope(actor), async (tx) => {
-      const c = await one<{ id: string; contact_enc: string | null } & Record<string, unknown>>(
+    const c = await this.database.tenantTx(companyScope(actor), (tx) =>
+      one<{ id: string; contact_enc: string | null } & Record<string, unknown>>(
         tx,
-        sql`SELECT id, number, kind, name, tax_id AS "taxId", discount_pct::text AS "discountPct", note, active, contact_enc,
-              created_at AS "createdAt" FROM customers WHERE id = ${id}`,
+        sql`SELECT c.id, c.number, c.kind, c.name, c.tax_id AS "taxId", c.country, c.region, c.city, c.note, c.active,
+              c.invoice_type AS "invoiceType", c.payment_days AS "paymentDays", c.credit_limit::text AS "creditLimit",
+              c.created_at AS "createdAt", c.contact_enc,
+              CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name, 'discountPct', p.discount_pct::text) END
+                AS "priceTable",
+              CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.display_name) END AS salesperson,
+              (SELECT json_build_object('visitedOn', v.visited_on::text, 'note', v.note, 'by', vu.display_name)
+                 FROM customer_visits v JOIN users vu ON vu.id = v.user_id WHERE v.customer_id = c.id
+                 ORDER BY v.visited_on DESC, v.created_at DESC LIMIT 1) AS "lastVisit"
+            FROM customers c LEFT JOIN price_tables p ON p.id = c.price_table_id LEFT JOIN users u ON u.id = c.salesperson_id
+            WHERE c.id = ${id}`,
         'Cliente',
-      );
-      const { contact_enc, ...rest } = c;
-      const contact = contact_enc
-        ? JSON.parse(
-            await this.crypto.decrypt({ companyId: actor.companyId, table: 'customers', recordId: id, field: 'contact' }, contact_enc),
-          )
-        : {};
-      return { ...rest, contact };
-    });
+      ),
+    );
+    // Orders are warehouse-scoped; a customer's purchases span every warehouse (aggregates only).
+    const activity = await this.database.tenantTx({ companyId: actor.companyId, whScope: '*' }, async (tx) => ({
+      lastPurchase:
+        (await row(
+          tx,
+          sql`SELECT o.number, o.confirmed_at AS "at", t.total FROM sales_orders o CROSS JOIN LATERAL (${TOTALS}) t
+            WHERE o.customer_id = ${id} AND o.status = 'CONFIRMED' ORDER BY o.confirmed_at DESC LIMIT 1`,
+        )) ?? null,
+      spentByYear: await rows<{ year: number; total: string; orders: number }>(
+        tx,
+        sql`SELECT extract(year FROM o.confirmed_at AT TIME ZONE 'Europe/Lisbon')::int AS year,
+              sum(t.total::numeric)::text AS total, count(*)::int AS orders
+            FROM sales_orders o CROSS JOIN LATERAL (${TOTALS}) t
+            WHERE o.customer_id = ${id} AND o.status = 'CONFIRMED' GROUP BY 1 ORDER BY 1 DESC`,
+      ),
+    }));
+    const { contact_enc, ...rest } = c;
+    const contact = contact_enc
+      ? JSON.parse(
+          await this.crypto.decrypt({ companyId: actor.companyId, table: 'customers', recordId: id, field: 'contact' }, contact_enc),
+        )
+      : {};
+    const year = Number(new Date().toLocaleString('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric' }));
+    return {
+      ...rest,
+      contact,
+      ...activity,
+      spentThisYear: activity.spentByYear.find((y) => y.year === year)?.total ?? '0',
+      // Payments arrive with the invoicing module; nothing records them yet.
+      lastPayment: null,
+    };
   }
 
-  /** Creates a customer (number CLI-GERAL-000001…). */
+  /** Creates a customer (number CLI-GERAL-000001…; country PT and Fatura-Recibo by default). */
   async createCustomer(actor: Actor, input: z.infer<typeof CreateCustomerInput>) {
     requirePermission(actor, 'sales.manage');
     const id = randomUUID();
     const enc = await this.encryptContact(actor, id, input.contact);
+    const type = input.invoiceType ?? 'FATURA_RECIBO';
     return this.database.tenantTx(companyScope(actor), async (tx) => {
+      await this.checkLinks(tx, input);
       const number = await nextNumber(tx, actor.companyId, 'GERAL', 'CLI');
       await tx.execute(
-        sql`INSERT INTO customers (id, company_id, number, kind, name, tax_id, contact_enc, discount_pct, note)
+        sql`INSERT INTO customers (id, company_id, number, kind, name, tax_id, contact_enc, country, region, city, price_table_id,
+              salesperson_id, credit_limit, invoice_type, payment_days, note)
             VALUES (${id}, ${actor.companyId}, ${number}, ${input.kind}, ${input.name}, ${input.taxId ?? null}, ${enc},
-              ${input.discountPct ?? '0'}::numeric, ${input.note ?? null})`,
+              ${input.country ?? 'PT'}, ${input.region || null}, ${input.city || null}, ${input.priceTableId ?? null},
+              ${input.salespersonId ?? null}, ${input.creditLimit ?? null}::numeric, ${type},
+              ${type === 'FATURA' ? (input.paymentDays ?? 30) : null}::int, ${input.note ?? null})`,
       );
       return { id, number };
     });
   }
 
-  /** Changes a customer; omitted fields stay as they are. */
+  /** Changes a customer; omitted fields stay as they are, `null` clears links and values. */
   async updateCustomer(actor: Actor, id: string, input: z.infer<typeof UpdateCustomerInput>) {
     requirePermission(actor, 'sales.manage');
     const enc = input.contact === undefined ? undefined : await this.encryptContact(actor, id, input.contact);
+    const keep = (v: unknown) => v === undefined;
     return this.database.tenantTx(companyScope(actor), async (tx) => {
+      await this.checkLinks(tx, input);
       const r = await row<{ id: string }>(
         tx,
         sql`UPDATE customers SET
               kind = coalesce(${input.kind ?? null}, kind),
               name = coalesce(${input.name ?? null}, name),
-              tax_id = CASE WHEN ${input.taxId === undefined} THEN tax_id ELSE ${input.taxId ?? null} END,
-              contact_enc = CASE WHEN ${enc === undefined} THEN contact_enc ELSE ${enc ?? null} END,
-              discount_pct = coalesce(${input.discountPct ?? null}::numeric, discount_pct),
-              note = CASE WHEN ${input.note === undefined} THEN note ELSE ${input.note ?? null} END,
+              tax_id = CASE WHEN ${keep(input.taxId)} THEN tax_id ELSE ${input.taxId ?? null} END,
+              contact_enc = CASE WHEN ${keep(enc)} THEN contact_enc ELSE ${enc ?? null} END,
+              country = coalesce(${input.country ?? null}, country),
+              region = CASE WHEN ${keep(input.region)} THEN region ELSE ${input.region || null} END,
+              city = CASE WHEN ${keep(input.city)} THEN city ELSE ${input.city || null} END,
+              price_table_id = CASE WHEN ${keep(input.priceTableId)} THEN price_table_id ELSE ${input.priceTableId ?? null}::uuid END,
+              salesperson_id = CASE WHEN ${keep(input.salespersonId)} THEN salesperson_id ELSE ${input.salespersonId ?? null}::uuid END,
+              credit_limit = CASE WHEN ${keep(input.creditLimit)} THEN credit_limit ELSE ${input.creditLimit ?? null}::numeric END,
+              invoice_type = coalesce(${input.invoiceType ?? null}, invoice_type),
+              payment_days = CASE WHEN coalesce(${input.invoiceType ?? null}, invoice_type) = 'FATURA'
+                               THEN coalesce(${input.paymentDays ?? null}::int, payment_days, 30) ELSE NULL END,
+              note = CASE WHEN ${keep(input.note)} THEN note ELSE ${input.note ?? null} END,
               active = coalesce(${input.active ?? null}::boolean, active),
               updated_at = now()
             WHERE id = ${id} RETURNING id`,
@@ -143,7 +261,48 @@ export class SalesService {
     });
   }
 
-  private async encryptContact(actor: Actor, id: string, contact: z.infer<typeof CreateCustomerInput>['contact']) {
+  /** Visits to a customer, newest first. */
+  async visits(actor: Actor, customerId: string) {
+    requirePermission(actor, 'sales.view');
+    return this.database.tenantTx(companyScope(actor), (tx) =>
+      rows(
+        tx,
+        sql`SELECT v.id, v.visited_on::text AS "visitedOn", v.note, u.display_name AS "by", v.created_at AS "createdAt"
+            FROM customer_visits v JOIN users u ON u.id = v.user_id
+            WHERE v.customer_id = ${customerId} ORDER BY v.visited_on DESC, v.created_at DESC LIMIT 200`,
+      ),
+    );
+  }
+
+  /** Records a visit to a customer, made by the caller. */
+  async addVisit(actor: Actor, customerId: string, input: z.infer<typeof CustomerVisitInput>) {
+    requirePermission(actor, 'sales.manage');
+    return this.database.tenantTx(companyScope(actor), async (tx) => {
+      await one(tx, sql`SELECT id FROM customers WHERE id = ${customerId}`, 'Cliente');
+      return one<{ id: string }>(
+        tx,
+        sql`INSERT INTO customer_visits (company_id, customer_id, visited_on, user_id, note)
+            VALUES (${actor.companyId}, ${customerId}, ${input.visitedOn}::date, ${actor.userId}, ${input.note}) RETURNING id`,
+      );
+    });
+  }
+
+  /** Refuses an inactive price table, and a salesperson who cannot sell (see SALESPEOPLE). */
+  private async checkLinks(tx: Tx, input: { priceTableId?: string | null; salespersonId?: string | null }) {
+    if (input.priceTableId) {
+      const p = await row<{ active: boolean }>(tx, sql`SELECT active FROM price_tables WHERE id = ${input.priceTableId}`);
+      if (!p) throw new NotFound('Tabela de preços');
+      if (!p.active) throw new Conflict('Tabela de preços desativada', 'PRICE_TABLE_INACTIVE');
+    }
+    if (input.salespersonId && !(await row(tx, sql`${SALESPEOPLE} AND u.id = ${input.salespersonId}`))) {
+      throw new ValidationFailed(
+        [{ path: 'salespersonId' }],
+        'O comercial tem de ser um utilizador da empresa, não desativado, com acesso a Vendas',
+      );
+    }
+  }
+
+  private async encryptContact(actor: Actor, id: string, contact: z.infer<typeof CustomerContact> | undefined) {
     const clean = Object.fromEntries(Object.entries(contact ?? {}).filter(([, v]) => v));
     if (Object.keys(clean).length === 0) return null;
     return this.crypto.encrypt({ companyId: actor.companyId, table: 'customers', recordId: id, field: 'contact' }, JSON.stringify(clean));
@@ -379,12 +538,16 @@ export class SalesService {
     return o;
   }
 
-  /** Resolves default prices and discounts; refuses inactive customers and unpriced articles. */
+  /**
+   * Resolves default prices (the article's sale price) and discounts (the customer's active price
+   * table, 0 without one); refuses inactive customers and unpriced articles.
+   */
   private async priceLines(actor: Actor, scope: TenantScope, customerId: string, lines: Line[]) {
     const c = await this.database.tenantTx(scope, (tx) =>
       row<{ discount: string; active: boolean }>(
         tx,
-        sql`SELECT discount_pct::text AS discount, active FROM customers WHERE id = ${customerId}`,
+        sql`SELECT coalesce(p.discount_pct, 0)::text AS discount, c.active
+            FROM customers c LEFT JOIN price_tables p ON p.id = c.price_table_id AND p.active WHERE c.id = ${customerId}`,
       ),
     );
     if (!c) throw new NotFound('Cliente');
