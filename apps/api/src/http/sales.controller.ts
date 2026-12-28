@@ -24,6 +24,7 @@ import {
   ReplaceSalesLinesInput,
   SalesArticleQuery,
   SalesOrderQuery,
+  SalesReturnInput,
   SalesSettingsInput,
   UpdateCustomerInput,
   UpdatePriceTableInput,
@@ -140,6 +141,33 @@ export class SalesController {
   @HttpCode(200)
   cancel(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string) {
     return this.s.sales.cancel(actorOf(req), uuidParam(wh), uuidParam(id));
+  }
+
+  // ------------------------------------------------------------ returns and personal data (ADR-0042)
+
+  /** Record goods the customer brought back from a dispatched order. */
+  @Post('w/:wh/orders/:id/returns')
+  createReturn(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.care.createReturn(actorOf(req), uuidParam(wh), uuidParam(id), parse(SalesReturnInput, body));
+  }
+
+  /** Returns of an order. */
+  @Get('w/:wh/orders/:id/returns')
+  orderReturns(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string) {
+    return this.s.care.returns(actorOf(req), uuidParam(wh), uuidParam(id));
+  }
+
+  /** Everything held about a customer (administrators, step-up, audited). */
+  @Get('customers/:id/export')
+  exportCustomer(@Req() req: AppRequest, @Param('id') id: string) {
+    return this.s.care.exportCustomer(actorOf(req), uuidParam(id));
+  }
+
+  /** Erase a customer's personal data (administrators, step-up, audited). */
+  @Post('customers/:id/erase')
+  @HttpCode(200)
+  eraseCustomer(@Req() req: AppRequest, @Param('id') id: string) {
+    return this.s.care.eraseCustomer(actorOf(req), uuidParam(id));
   }
 
   // ------------------------------------------------------------ vehicle identification (ADR-0041)

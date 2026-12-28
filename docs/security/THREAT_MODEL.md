@@ -193,3 +193,15 @@ flowchart LR
   (`sales.settings.update`); each deposit keeps the options it was sold under, so a later change
   cannot alter cores in progress (tested). `core_returns` is insert-only for the runtime role.
 - **Integrations**: listed only; no credentials, no outbound connection, activation disabled.
+
+## v0.6.31 changes (ADR-0042)
+
+- **Personal-data export** returns decrypted contact data: administrators only, fresh step-up
+  (`customer.export`), audited each time; the file is built in the browser, never stored on the
+  server. **Erasure** is irreversible: administrator, step-up (`customer.erase`), the customer
+  number typed as confirmation, audited with counts; refused while money is owed to the customer.
+- **Retention purge** runs as a SECURITY DEFINER function that deletes from one table only,
+  per company setting bounded 30–3650 days by a check constraint.
+- **Customer returns** create WMS stock movements: they need `sales.manage` and the WMS
+  `wms.returns` permission; quantities are bounded by what was dispatched and earlier returns
+  (two-transaction race accepted and marked in code).

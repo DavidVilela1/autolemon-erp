@@ -231,6 +231,8 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await page.getByRole('textbox', { name: 'O que aconteceu' }).fill('Apresentação do catálogo');
   await page.getByRole('button', { name: 'Registar visita' }).click();
   await expect(page.getByText('Visita registada.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exportar dados do cliente' })).toBeVisible(); // RGPD, administrators
+  await shot(page, 'cliente');
   await expect(page.getByText(/Apresentação do catálogo/).first()).toBeVisible();
   await go(page, 'Encomendas', 'Encomendas');
   await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Oficina E2E · NIF 123456789' });
@@ -262,12 +264,28 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await expect(found).toContainText('Clio');
   await expect(page.getByRole('row', { name: /Registado à mão/ })).toContainText('Oficina E2E');
   await shot(page, 'identificacao');
-  await go(page, 'Pesquisa de peças', 'Pesquisa de peças');
+  // From the identified vehicle to the parts, then a counter sale for that customer and vehicle.
+  await found.getByRole('button', { name: 'Procurar peças para este veículo' }).click();
+  await expect(page.getByRole('heading', { name: 'Pesquisa de peças', level: 1 })).toBeVisible();
   await page.getByRole('textbox', { name: 'Referência', exact: true }).fill('OE123');
   await page.getByRole('button', { name: 'Pesquisar' }).click();
   await expect(page.getByRole('region', { name: 'Referências cruzadas' })).toContainText('BRK-E2E');
   await expect(page.getByRole('row', { name: /BRK-E2E/ }).last()).toContainText('Stock baixo'); // 2 free, minimum 3
+  await page
+    .getByRole('row', { name: /BRK-E2E/ })
+    .last()
+    .getByRole('button', { name: 'Adicionar à encomenda' })
+    .click();
+  await expect(page.getByText(/Encomenda em preparação para 12-AB-34 Renault Clio: 1 artigo/)).toBeVisible();
   await shot(page, 'pesquisa');
+  await page.getByRole('link', { name: 'Abrir a encomenda' }).click();
+  await expect(page.getByText('Veículo: 12-AB-34 Renault Clio')).toBeVisible();
+  await page.getByRole('button', { name: 'Venda ao balcão' }).click();
+  await expect(page.getByText(/Venda ao balcão registada/)).toBeVisible();
+  const counter = page.getByRole('region', { name: /^Encomenda ENC-/ });
+  await expect(counter).toContainText('Confirmada');
+  await expect(counter).toContainText('12-AB-34');
+  await shot(page, 'venda-balcao');
   await go(page, 'Definições', 'Definições de vendas');
   await page.getByRole('checkbox', { name: /Opção 3/ }).check();
   await page.getByRole('button', { name: 'Guardar definições' }).click();
@@ -385,6 +403,8 @@ test('passkey: register with step-up, sign in with it, step up with it (virtual 
   // Back to the ERP level from the module, then the Vendas module.
   await page.getByRole('link', { name: 'Menu principal' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Vendas' })).toBeVisible(); // Sales figures (ADR-0042)
+  await shot(page, 'inicio');
   await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Vendas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Encomendas' })).toBeVisible();
   await sweep(7);

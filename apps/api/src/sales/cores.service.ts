@@ -49,14 +49,20 @@ export class CoresService {
   async settings(actor: Actor) {
     requirePermission(actor, 'sales.view');
     const s = await this.database.tenantTx(companyScope(actor), (tx) =>
-      row<{ coreSupplierReturns: boolean; corePartialCredit: boolean; updatedAt: string; updatedBy: string | null }>(
+      row<{
+        coreSupplierReturns: boolean;
+        corePartialCredit: boolean;
+        vehicleSearchDays: number | null;
+        updatedAt: string;
+        updatedBy: string | null;
+      }>(
         tx,
         sql`SELECT st.core_supplier_returns AS "coreSupplierReturns", st.core_partial_credit AS "corePartialCredit",
-              st.updated_at AS "updatedAt", u.display_name AS "updatedBy"
+              st.vehicle_search_days AS "vehicleSearchDays", st.updated_at AS "updatedAt", u.display_name AS "updatedBy"
             FROM sales_settings st LEFT JOIN users u ON u.id = st.updated_by`,
       ),
     );
-    return s ?? { coreSupplierReturns: false, corePartialCredit: false, updatedAt: null, updatedBy: null };
+    return s ?? { coreSupplierReturns: false, corePartialCredit: false, vehicleSearchDays: null, updatedAt: null, updatedBy: null };
   }
 
   /** Changes the core options (administrators). Takes effect for deposits opened from now on. */
@@ -64,10 +70,13 @@ export class CoresService {
     requireAdmin(actor, 'Só administradores alteram as opções de cascos');
     await this.database.tenantTx(companyScope(actor), (tx) =>
       tx.execute(
-        sql`INSERT INTO sales_settings (company_id, core_supplier_returns, core_partial_credit, updated_by)
-            VALUES (${actor.companyId}, ${input.coreSupplierReturns}, ${input.corePartialCredit}, ${actor.userId})
+        sql`INSERT INTO sales_settings (company_id, core_supplier_returns, core_partial_credit, vehicle_search_days, updated_by)
+            VALUES (${actor.companyId}, ${input.coreSupplierReturns}, ${input.corePartialCredit}, ${input.vehicleSearchDays ?? null}, ${actor.userId})
             ON CONFLICT (company_id) DO UPDATE SET core_supplier_returns = EXCLUDED.core_supplier_returns,
-              core_partial_credit = EXCLUDED.core_partial_credit, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+              core_partial_credit = EXCLUDED.core_partial_credit,
+              vehicle_search_days = CASE WHEN ${input.vehicleSearchDays === undefined} THEN sales_settings.vehicle_search_days
+                ELSE EXCLUDED.vehicle_search_days END,
+              updated_by = EXCLUDED.updated_by, updated_at = now()`,
       ),
     );
     await this.audit.record({

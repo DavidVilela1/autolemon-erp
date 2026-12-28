@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.29
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.31
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
@@ -17,12 +17,15 @@ full system is usable; no production release until the gate passes. Status per c
 - **Done in v0.6.29:** parts search — plate/VIN identification with search history,
   cross-references (OEM/aftermarket, replaced and obsolete), technical-attribute filters, cores
   with the three company options, prepared TecDoc/vehicle-data integrations (ADR-0041).
+- **Done in v0.6.31:** search → order (order in preparation), vehicle on the order, counter sale,
+  customer returns of goods (WMS inspection + credit due), customer data export/erasure (RGPD),
+  configurable retention of the vehicle search history, Sales figures on the dashboard (ADR-0042).
 - **Open decisions from v0.6.29 (owner):**
   - vehicle-data provider and contract (plate → vehicle); TecDoc licence (TecAlliance) — both
     paid, no spending without approval;
   - IVA on core deposits (modelled as taxable) — confirm with the accountant before invoicing;
-  - retention period for the vehicle search history (personal data, RGPD) and the privacy
-    notice; then add it to the retention purge;
+  - retention period for the vehicle search history (the setting and the purge exist since
+    v0.6.31; the period is the company's choice) and the privacy notice;
   - whether returned cores enter WMS stock (a "cores" stock status or location);
   - "subscribe and activate" design for integrations (billing, per-company credentials in the
     secrets store, connector refresh).

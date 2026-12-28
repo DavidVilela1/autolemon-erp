@@ -6,7 +6,7 @@
 
 This document is the **tracking template**, not evidence that any item has passed. The source of truth for the WMS items is `docs/WMS_RELEASE_STATUS.json` in the repository (rendered to `docs/WMS_RELEASE_GATE.md`, checked by `pnpm gate:check`). The statuses below are a snapshot of that file.
 
-**Snapshot:** v0.6.29, 2026-12-28. WMS gate state **`WMS_IN_PROGRESS`** — PASS 20, FAIL 3, BLOCKED 10, NOT_RUN 1.
+**Snapshot:** v0.6.31, 2026-12-28. WMS gate state **`WMS_IN_PROGRESS`** — PASS 20, FAIL 3, BLOCKED 10, NOT_RUN 1.
 
 Every item needs PASS/FAIL/BLOCKED/NOT_RUN, verification date, accountable reviewer, source-of-truth evidence and the fix or next action. Missing evidence is NOT_RUN or BLOCKED, never PASS. The complete release decision needs named human approval. Items deferred by the owner stay open; deferring does not waive them.
 
@@ -81,7 +81,7 @@ Functional:
 - [ ] SA-02 Price tables administered by administrators only; order lines default to the customer's table. — Built and tested; owner review pending
 - [ ] SA-03 Internal orders reserve stock only through WMS services; idempotent and concurrency-safe confirm; cancel releases the reservation. — Built and tested; owner review pending
 - [ ] SA-12 Parts search: plate/VIN identification with search history (user, customer, result); cross-references (OEM/aftermarket, replaced, obsolete); attribute filters; cores with the three company options, each deposit keeping the options it was sold under. — Built and tested (v0.6.29); **owner review pending**
-- [ ] SA-04 Next flows agreed and built. Owner answers needed:
+- [ ] SA-04 Next flows agreed and built. — Counter sale, vehicle on order, customer returns, Sales dashboard built (v0.6.31); **owner review pending** Owner answers needed:
   - which customer types (garages, counter, other shops, online);
   - whether there is a one-step counter sale;
   - whether delivery status flows back to the order;
@@ -97,8 +97,8 @@ Decisions and rules:
 
 Privacy and security:
 
-- [ ] SA-08 RGPD: export and erasure of a customer's personal data is possible. — **NOT_RUN** (no screen yet)
-- [ ] SA-15 RGPD: retention period for the vehicle search history decided, purge implemented, privacy notice updated. — **NOT_RUN**
+- [ ] SA-08 RGPD: export and erasure of a customer's personal data is possible. — Built and tested (v0.6.31, ADR-0042); **legal/DPO review NOT_RUN**
+- [ ] SA-15 RGPD: retention period for the vehicle search history decided, purge implemented, privacy notice updated. — Purge and setting built (v0.6.31); **period and privacy notice NOT_RUN** (owner/DPO)
 - [ ] SA-09 Sales covered by the human security review and penetration test (with S-07). — **BLOCKED**
 
 Release:

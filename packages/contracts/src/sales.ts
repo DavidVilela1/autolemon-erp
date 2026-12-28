@@ -149,7 +149,13 @@ export const SalesLineInput = z
 
 /** New internal sales order (DRAFT) in the warehouse of the route. */
 export const CreateSalesOrderInput = z
-  .object({ customerId: Uuid, lines: z.array(SalesLineInput).min(1).max(200), note: SafeText(500).optional() })
+  .object({
+    customerId: Uuid,
+    /** The vehicle the parts are for (from the identification form). */
+    vehicleId: Uuid.optional(),
+    lines: z.array(SalesLineInput).min(1).max(200),
+    note: SafeText(500).optional(),
+  })
   .strict();
 
 /** Replaces the lines (and note) of a DRAFT order. */
@@ -185,7 +191,26 @@ export const SalesArticleQuery = z
  * Core options of the company. The base rule (deposit charged on sale, credit due when the
  * core comes back) is always on. Changing an option affects only deposits created afterwards.
  */
-export const SalesSettingsInput = z.object({ coreSupplierReturns: z.boolean(), corePartialCredit: z.boolean() }).strict();
+export const SalesSettingsInput = z
+  .object({
+    coreSupplierReturns: z.boolean(),
+    corePartialCredit: z.boolean(),
+    /** Days the vehicle search history is kept; null = kept; omitted = unchanged (ADR-0042). */
+    vehicleSearchDays: z.number().int().min(30).max(3650).nullable().optional(),
+  })
+  .strict();
+
+/** Goods a customer brings back from a dispatched order (units go to a WMS inspection node). */
+export const SalesReturnInput = z
+  .object({
+    inspectionNodeId: Uuid,
+    lines: z
+      .array(z.object({ lineNo: z.number().int().min(1), qty: Qty }).strict())
+      .min(1)
+      .max(200),
+    note: SafeLine(300).optional(),
+  })
+  .strict();
 
 /** Deposit per unit (EUR without IVA) of an article sold with a core; null removes it. */
 export const CoreValueInput = z.object({ value: Money.refine((s) => Number(s) > 0, 'Valor tem de ser positivo').nullable() }).strict();

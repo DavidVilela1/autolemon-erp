@@ -6,8 +6,9 @@
 import { useEffect, useState } from 'react';
 import { api, fmtDate, fmtMoney, fmtQty } from '../api';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, Select, Table, useAction, useLoad } from '../components/ui';
+import { clearDraft, type DraftArticle as Article, type DraftLine as Draft, setDraft, useSalesDraft } from '../sales-draft';
 import { useSession } from '../session';
-import { docStatusLabel, docStatusTone } from '../wms-data';
+import { docStatusLabel, docStatusTone, loadNodes, nodeOptions } from '../wms-data';
 
 /** Customer as listed by the API (discount = its price table's). */
 interface Customer {
@@ -18,21 +19,13 @@ interface Customer {
   discountPct: string;
   active: boolean;
 }
-interface Article {
-  id: string;
-  code: string;
-  brand: string;
-  description: string;
-  available: string;
-  salePrice: string | null;
-  salePriceWithVat: string | null;
-}
 interface OrderRow {
   id: string;
   number: string;
   status: string;
   createdAt: string;
   customerName: string;
+  plate: string | null;
   lines: number;
   total: string;
   fulfilment: string | null;
@@ -45,19 +38,13 @@ interface OrderDoc {
   note: string | null;
   createdAt: string;
   customer: { id: string; number: string; name: string; taxId: string | null };
+  vehicle: { id: string; plate: string | null; vin: string | null; make: string; model: string | null; year: number | null } | null;
   net: string;
   core: string;
   vat: string;
   total: string;
   lines: Array<Record<string, string>>;
   fulfilment: { number: string; status: string; lines: Array<Record<string, string>> } | null;
-}
-/** A line being written: price and discount empty = the defaults (article price, customer discount). */
-interface Draft {
-  article: Article;
-  qty: string;
-  unitPrice: string;
-  discountPct: string;
 }
 
 const sp = (wh: string) => `/api/sales/w/${wh}`;
@@ -199,8 +186,10 @@ export function SalesOrdersPage() {
   const customers = useLoad(loadCustomers, []);
   const [openId, setOpenId] = useState<string>();
   const doc = useLoad(() => (openId ? api<OrderDoc>('GET', `${sp(wh)}/orders/${openId}`) : Promise.resolve(undefined)), [wh, openId]);
-  const [customerId, setCustomerId] = useState('');
-  const [lines, setLines] = useState<Draft[]>([]);
+  // The order in preparation is shared with Identificação and Pesquisa de peças (sales-draft.ts).
+  const { customerId, vehicle, lines } = useSalesDraft();
+  const setCustomerId = (v: string) => setDraft({ customerId: v });
+  const setLines = (v: Draft[]) => setDraft({ lines: v });
   const a = useAction();
   const manage = can('sales.manage');
   const customer = customers.data?.find((c) => c.id === customerId);
@@ -251,7 +240,15 @@ export function SalesOrdersPage() {
                       </Button>
                     ),
                   },
-                  { h: 'Cliente', c: (r) => r.customerName },
+                  {
+                    h: 'Cliente',
+                    c: (r) => (
+                      <>
+                        {r.customerName}
+                        {r.plate && <span className="block font-mono text-xs text-ink-soft">{r.plate}</span>}
+                      </>
+                    ),
+                  },
                   { h: 'Total', c: (r) => fmtMoney(r.total), num: true },
                   {
                     h: 'Estado',
@@ -274,8 +271,12 @@ export function SalesOrdersPage() {
                 className="space-y-3"
                 onSubmit={() =>
                   void a.run(async () => {
-                    const r = await api<{ id: string }>('POST', `${sp(wh)}/orders`, { customerId, lines: toInput(lines) });
-                    setLines([]);
+                    const r = await api<{ id: string }>('POST', `${sp(wh)}/orders`, {
+                      customerId,
+                      lines: toInput(lines),
+                      ...(vehicle ? { vehicleId: vehicle.id } : {}),
+                    });
+                    clearDraft();
                     setOpenId(r.id);
                     list.reload();
                   }, 'Encomenda criada em rascunho.')
@@ -293,11 +294,42 @@ export function SalesOrdersPage() {
                     Tabela de preços {customer.priceTable}: {fmtQty(customer.discountPct)} % de desconto.
                   </p>
                 )}
+                {vehicle && (
+                  <p className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="text-ink-soft">Veículo:</span> {vehicle.label}
+                    <Button small variant="ghost" onClick={() => setDraft({ vehicle: null })}>
+                      Retirar veículo
+                    </Button>
+                  </p>
+                )}
                 <ArticlePicker wh={wh} onPick={add} />
                 <LinesEditor lines={lines} setLines={setLines} discount={customer?.discountPct ?? '0'} />
-                <Button type="submit" disabled={a.busy || !customerId || lines.length === 0}>
-                  Criar encomenda
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={a.busy || !customerId || lines.length === 0}>
+                    Criar encomenda
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={a.busy || !customerId || lines.length === 0}
+                    onClick={() =>
+                      void a.run(async () => {
+                        // Counter sale: create and confirm in one go; if stock is short the draft stays open.
+                        const r = await api<{ id: string }>('POST', `${sp(wh)}/orders`, {
+                          customerId,
+                          lines: toInput(lines),
+                          ...(vehicle ? { vehicleId: vehicle.id } : {}),
+                        });
+                        clearDraft();
+                        setOpenId(r.id);
+                        list.reload();
+                        await api('POST', `${sp(wh)}/orders/${r.id}/confirm`);
+                        refresh();
+                      }, 'Venda ao balcão registada: encomenda confirmada e stock reservado.')
+                    }
+                  >
+                    Venda ao balcão
+                  </Button>
+                </div>
               </Form>
             </Panel>
           )}
@@ -339,6 +371,12 @@ function OrderPanel({
           {doc.fulfilment && (
             <span className="text-ink-soft">
               Saída <span className="font-mono">{doc.fulfilment.number}</span> · {docStatusLabel(doc.fulfilment.status)}
+            </span>
+          )}
+          {doc.vehicle && (
+            <span className="text-ink-soft">
+              Veículo {doc.vehicle.plate && <span className="font-mono">{doc.vehicle.plate}</span>}{' '}
+              {[doc.vehicle.make, doc.vehicle.model, doc.vehicle.year].filter(Boolean).join(' ')}
             </span>
           )}
         </div>
@@ -409,6 +447,83 @@ function OrderPanel({
           </div>
         )}
       </Panel>
+      {doc.status === 'CONFIRMED' && doc.fulfilment && <OrderReturns key={doc.id} doc={doc} wh={wh} manage={manage} />}
     </section>
+  );
+}
+
+/** Goods the customer brought back from this order (once dispatched), with credit due. */
+function OrderReturns({ doc, wh, manage }: { doc: OrderDoc; wh: string; manage: boolean }) {
+  const list = useLoad(
+    () =>
+      api<
+        Array<{
+          id: string;
+          number: string;
+          createdAt: string;
+          creditDue: string;
+          by: string;
+          wmsReturnNumber: string;
+          lines: Array<{ lineNo: number; code: string; qty: string }>;
+        }>
+      >('GET', `${sp(wh)}/orders/${doc.id}/returns`),
+    [wh, doc.id],
+  );
+  const nodes = useLoad(() => loadNodes(wh), [wh]);
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [node, setNode] = useState('');
+  const a = useAction();
+  const dispatched = doc.lines.filter((l) => Number(doc.fulfilment?.lines.find((f) => f.skuId === l.skuId)?.qtyDispatched ?? 0) > 0);
+  return (
+    <Panel title="Devoluções do cliente">
+      <Table
+        rows={list.data ?? []}
+        rowKey={(r) => r.id}
+        empty="Sem devoluções."
+        cols={[
+          { h: 'Número', c: (r) => <span className="font-mono whitespace-nowrap">{r.number}</span> },
+          { h: 'Data', c: (r) => <span className="whitespace-nowrap">{fmtDate(r.createdAt)}</span> },
+          { h: 'Artigos', c: (r) => r.lines.map((l) => `${fmtQty(l.qty)} × ${l.code}`).join(', ') },
+          { h: 'Crédito por emitir', c: (r) => fmtMoney(r.creditDue), num: true },
+          { h: 'Armazém', c: (r) => <span className="font-mono whitespace-nowrap">{r.wmsReturnNumber}</span> },
+        ]}
+      />
+      {manage && dispatched.length > 0 && (
+        <Form
+          className="mt-3 space-y-3"
+          onSubmit={() =>
+            void a.run(async () => {
+              await api('POST', `${sp(wh)}/orders/${doc.id}/returns`, {
+                inspectionNodeId: node,
+                lines: Object.entries(qty)
+                  .filter(([, v]) => v.trim() && Number(v.replace(',', '.')) > 0)
+                  .map(([lineNo, v]) => ({ lineNo: Number(lineNo), qty: v.replace(',', '.') })),
+              });
+              setQty({});
+              list.reload();
+            }, 'Devolução registada: os artigos aguardam inspeção no armazém e o crédito fica por emitir.')
+          }
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            {dispatched.map((l) => (
+              <Field
+                key={l.lineNo}
+                label={`Devolver ${l.code} (linha ${l.lineNo})`}
+                value={qty[l.lineNo!] ?? ''}
+                onChange={(v) => setQty({ ...qty, [l.lineNo!]: v })}
+                inputMode="decimal"
+                maxLength={14}
+              />
+            ))}
+          </div>
+          <Select label="Zona de inspeção" value={node} onChange={setNode} required options={nodeOptions(nodes.data, ['INSPECTION'])} />
+          <Button type="submit" disabled={a.busy || !node || !Object.values(qty).some((v) => Number(v.replace(',', '.')) > 0)}>
+            Registar devolução
+          </Button>
+        </Form>
+      )}
+      <ErrorNotice error={a.error ?? list.error ?? nodes.error} />
+      {a.message && <Notice kind="ok">{a.message}</Notice>}
+    </Panel>
   );
 }

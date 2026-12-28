@@ -1,8 +1,8 @@
-# Project state — AutoLemon ERP v0.6.29-WMS
+# Project state — AutoLemon ERP v0.6.31-WMS
 
 Owning module: repository. Last updated: 2026-12-28 (Europe/Lisbon). Archive:
-`AutoLemon-ERP-v0.6.29-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
-`AutoLemon-ERP-v0.6.29-WMS.zip.sha256` (a file cannot contain its own hash).
+`AutoLemon-ERP-v0.6.31-WMS.zip` (root `autolemon-erp/`); its SHA-256 is in the adjacent
+`AutoLemon-ERP-v0.6.31-WMS.zip.sha256` (a file cannot contain its own hash).
 
 ## 1. Summary
 
@@ -15,6 +15,17 @@ is in v0.6.26. **Owner decision (2026-12-02):** WMS
 code-complete; development of other modules may proceed; environment verification and
 independent review deferred until the full system is usable; no production release until the gate
 passes.
+
+v0.6.31 (2026-12-28, owner request "do all"): **Sales after the sale** — search → order in
+preparation → counter sale; vehicle on the order; customer returns of dispatched goods (WMS
+inspection + credit due); customer data export and erasure (RGPD, step-up, audited); vehicle
+search retention setting and purge; Sales figures on the dashboard (ADR-0042). Migration 0019.
+Also fixes the v0.6.30 Windows build (file names differing only in case).
+
+v0.6.30 (2026-12-28): **housekeeping** — eslint/typescript-eslint upgraded, so the dev-only
+minimatch advisories are fixed and their exceptions (expiring 2026-12-31) removed; old
+minimum-release-age exclusions removed; web app split into WMS and Sales chunks (main script
+504 → 309 kB). No migration, no product change.
 
 v0.6.29 (2026-12-28, owner request): **parts search** — vehicle identification by Portuguese plate
 or VIN with a search history (user, customer, query, result), offline VIN decode and a provider
@@ -177,26 +188,32 @@ accessibility sweep, and the release gate as code.
 
 ## 2. Status by area
 
-| Area                                                                                                   | Status                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Identity: Argon2id, TOTP, **passkeys (WebAuthn)**, recovery codes, sessions, CSRF, throttling, step-up | Completed & tested (automated); admin passkey policy mandatory in production                                                 |
-| Self-service account security (password change, own sessions, passkeys, recovery codes)                | Completed & tested                                                                                                           |
-| RBAC, warehouse scope, tenant isolation, RLS, composite FKs, route-level guard                         | Completed & tested (every API operation checked)                                                                             |
-| Field encryption (AES-256-GCM envelope)                                                                | Completed & tested with the local dev provider; **external KMS not implemented**                                             |
-| Audit log (hash chain) + retention purge + security alerts + signed digests                            | Completed & tested; digest schedule/write-once storage, log shipping and paging **not deployed**                             |
-| WMS operations (see gate F-01…F-13)                                                                    | Implemented & tested (F-01…F-13 PASS at developer level; pilot sign-off pending)                                             |
-| Scan verification of destinations                                                                      | Server-side check + required in UI for putaway/moves/container moves                                                         |
-| Reliability: idempotency, concurrency, failure injection, rollback, upgrade rehearsal                  | Completed & tested                                                                                                           |
-| Accessibility                                                                                          | axe clean on every screen; manual screen-reader pass **not done**                                                            |
-| CI workflow                                                                                            | green on GitHub per owner report (v0.5 code); now also runs `api:check` and `gate:check`; signing/gated deploy **not done**  |
-| Production infrastructure (WAF/ZTNA/TLS/private DB/backups/monitoring)                                 | Templates only — **NOT DEPLOYED / UNVERIFIED**                                                                               |
-| Load/performance                                                                                       | **Not run** — targets not agreed                                                                                             |
-| Administrator home and dashboard (ADR-0037)                                                            | Completed & tested (integration, unit, e2e + axe); traffic figures are per API process                                       |
-| Sales: customer record, price tables, visits, yearly spend (ADR-0039)                                  | Completed & tested (integration 8, e2e + axe); plafond not enforced and last payment empty until invoicing                   |
-| Sales parts search: vehicles + history, cross-references, attributes, cores (ADR-0041)                 | Completed & tested (integration 7, unit 6, e2e + axe); no data provider or TecDoc connected; credit notes wait for invoicing |
-| Sales slice 1: customers, internal orders reserving stock (ADR-0038)                                   | Completed & tested (integration incl. concurrent confirm, e2e + axe); no invoicing; owner/accountant confirmations pending   |
+| Area                                                                                                                | Status                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Identity: Argon2id, TOTP, **passkeys (WebAuthn)**, recovery codes, sessions, CSRF, throttling, step-up              | Completed & tested (automated); admin passkey policy mandatory in production                                                 |
+| Self-service account security (password change, own sessions, passkeys, recovery codes)                             | Completed & tested                                                                                                           |
+| RBAC, warehouse scope, tenant isolation, RLS, composite FKs, route-level guard                                      | Completed & tested (every API operation checked)                                                                             |
+| Field encryption (AES-256-GCM envelope)                                                                             | Completed & tested with the local dev provider; **external KMS not implemented**                                             |
+| Audit log (hash chain) + retention purge + security alerts + signed digests                                         | Completed & tested; digest schedule/write-once storage, log shipping and paging **not deployed**                             |
+| WMS operations (see gate F-01…F-13)                                                                                 | Implemented & tested (F-01…F-13 PASS at developer level; pilot sign-off pending)                                             |
+| Scan verification of destinations                                                                                   | Server-side check + required in UI for putaway/moves/container moves                                                         |
+| Reliability: idempotency, concurrency, failure injection, rollback, upgrade rehearsal                               | Completed & tested                                                                                                           |
+| Accessibility                                                                                                       | axe clean on every screen; manual screen-reader pass **not done**                                                            |
+| CI workflow                                                                                                         | green on GitHub per owner report (v0.5 code); now also runs `api:check` and `gate:check`; signing/gated deploy **not done**  |
+| Production infrastructure (WAF/ZTNA/TLS/private DB/backups/monitoring)                                              | Templates only — **NOT DEPLOYED / UNVERIFIED**                                                                               |
+| Load/performance                                                                                                    | **Not run** — targets not agreed                                                                                             |
+| Administrator home and dashboard (ADR-0037)                                                                         | Completed & tested (integration, unit, e2e + axe); traffic figures are per API process                                       |
+| Sales: customer record, price tables, visits, yearly spend (ADR-0039)                                               | Completed & tested (integration 8, e2e + axe); plafond not enforced and last payment empty until invoicing                   |
+| Sales after the sale: counter sale, vehicle on order, returns, RGPD export/erasure, retention, dashboard (ADR-0042) | Completed & tested (integration 4, e2e); credit notes wait for invoicing                                                     |
+| Sales parts search: vehicles + history, cross-references, attributes, cores (ADR-0041)                              | Completed & tested (integration 7, unit 6, e2e + axe); no data provider or TecDoc connected; credit notes wait for invoicing |
+| Sales slice 1: customers, internal orders reserving stock (ADR-0038)                                                | Completed & tested (integration incl. concurrent confirm, e2e + axe); no invoicing; owner/accountant confirmations pending   |
 
 ## 3. Migrations and rollback plan
+
+v0.6.31 adds **`0019_sales_returns_and_privacy.sql`**: `sales_orders.vehicle_id`, `sales_returns`,
+`sales_return_lines`, `sales_settings.vehicle_search_days`, `customers.erased_at`, DELETE on
+`customer_visits`, `app_sales_retention_purge()`. Additive. Rollback: redeploy v0.6.30 (erased
+customers stay anonymised).
 
 v0.6.29 adds **`0018_parts_search_and_cores.sql`**: WMS `sku_equivalences.kind`,
 `sku_supersessions`, `sku_attributes`, `sku_attribute_values`; Sales `vehicles`,
@@ -301,19 +318,19 @@ Environment: Ubuntu 24.04, Node **22.23.5**, pnpm **12.18.0**, PostgreSQL **16.1
 local cluster), 2 vCPU / 7.8 GB, Google Chrome for Testing for Playwright. Docker, PostgreSQL 18
 and Node 26 were not available here.
 
-| Command                                                    | Result                                                                                                                                                                                                     |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check` / `lint` / `typecheck`                 | clean; documentation gate 179 files, 487 exported symbols                                                                                                                                                  |
-| `pnpm api:check`                                           | OpenAPI matches code (151 paths)                                                                                                                                                                           |
-| `pnpm gate:check`                                          | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                                                                                         |
-| `pnpm test:all`                                            | exit 0 — unit 69, integration 96 (incl. `parts-search` 7, `sales` 8, `dashboard` 4), security 122, e2e 2 (axe on 7 Vendas screens); no API/Vite process left                                               |
-| `pnpm db:migrate` + `pnpm db:seed` on a **fresh** database | 18 migrations; seed OK (OEM and replaced references, attribute, article with a core)                                                                                                                       |
-| `pnpm test:load` (smoke)                                   | PASSED — 171.3 req/s, 0 errors. Slower than 2026-12-15 (223.2) on every scenario, including untouched ones; **v0.6.28 re-run the same day on the same machine: 166.4 req/s** — the machine, not the change |
-| `pnpm test:load -- --profile representative`               | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)                                                                          |
-| `pnpm test:load -- --profile ledger-growth`                | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                                                                                    |
-| `pnpm security:scan`                                       | all PASS incl. **gitleaks 8.24.3**; production audit clean; SBOM 125 components; the dev-only exceptions (SEC-OPEN-009) expire 2026-12-31                                                                  |
-| `pnpm backup:local` / `restore:smoke`                      | written (off-site NOT CONFIGURED) / PASSED (2.9 s)                                                                                                                                                         |
-| `pnpm build`                                               | contracts + API + web (504 kB JS / 141 kB gzip — now above Vite's 500 kB warning; code-splitting by module is the fix when it matters)                                                                     |
+| Command                                                    | Result                                                                                                                                              |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` / `lint` / `typecheck`                 | clean; documentation gate 185 files, 498 exported symbols; no file names differing only in case                                                     |
+| `pnpm api:check`                                           | OpenAPI matches code (154 paths)                                                                                                                    |
+| `pnpm gate:check`                                          | `WMS_IN_PROGRESS`; PASS 20 · FAIL 3 · BLOCKED 10 · NOT_RUN 1; owner decision shown                                                                  |
+| `pnpm test:all`                                            | exit 0 — unit 69, integration 100 (incl. `sales-care` 4, `parts-search` 7), security 122, e2e 2 (axe on 7 Vendas screens); no API/Vite process left |
+| `pnpm db:migrate` + `pnpm db:seed` on a **fresh** database | 19 migrations; seed OK                                                                                                                              |
+| `pnpm test:load` (smoke)                                   | PASSED — 180.6 req/s, 0 errors (v0.6.31)                                                                                                            |
+| `pnpm test:load -- --profile representative`               | **FAILED** one provisional target (v0.6.10 run) — 25 users: 125 req/s, 0 errors, 0 deadlocks, `order_pick` p95 1 017 ms (> 1 000)                   |
+| `pnpm test:load -- --profile ledger-growth`                | PASSED (v0.6.10 run) — 10.1 M ledger rows: 130 req/s, 0 errors, 0 deadlocks; routine reconciliation 467 ms, deep 11.1 s                             |
+| `pnpm security:scan`                                       | all PASS incl. **gitleaks 8.24.3**; production audit clean; SBOM 125 components; `pnpm audit` no known vulnerabilities, no exceptions               |
+| `pnpm backup:local` / `restore:smoke`                      | written (off-site NOT CONFIGURED) / PASSED (2.3 s)                                                                                                  |
+| `pnpm build`                                               | contracts + API + web (main 311 kB / 97 kB gzip; WMS chunk 150 kB, Sales chunk 53 kB)                                                               |
 
 Not run here: Docker Compose stack, PostgreSQL 18, Node 26, CodeQL/Trivy (CI only), DAST, the
 stress profile (last run v0.6.8), load on production-equivalent hardware or over a network,
@@ -322,28 +339,28 @@ production control.
 
 ## 5. Clean-room verification from the ZIP
 
-Run 2026-12-28 on the v0.6.29 archive: copied only the ZIP + `.sha256` into an empty directory
-**whose path contains a space** (`/tmp/cr 36`) and followed `README-LOCAL-TESTING.md` "Without
+Run 2026-12-28 on the v0.6.30 archive: copied only the ZIP + `.sha256` into an empty directory
+**whose path contains a space** (`/tmp/cr 37`) and followed `README-LOCAL-TESTING.md` "Without
 Docker (native PostgreSQL)" (local PostgreSQL 16.15, fresh database). Linux only; the Docker
 image build and Trivy image scan run only in CI (no Docker in this workspace).
 
-| Step                                                        | Result                                                                                              |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `sha256sum -c`                                              | OK                                                                                                  |
-| extract → `autolemon-erp/`                                  | OK — no `.env`, `node_modules`, `.git`, `invitations-dev.txt`, backups, artifacts, `*.pem` or dumps |
-| `pnpm install --frozen-lockfile`                            | OK (Node 22.23.5, pnpm 12.18.0)                                                                     |
-| `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 18 migrations applied (0001…0018); seed OK                                                          |
-| `pnpm test:all` (format, lint, typecheck, OpenAPI, gate…)   | **exit 0** — unit 69, integration 96, security 122, e2e 2; no API/Vite process left afterwards      |
-| `pnpm security:scan` (as the CI verify job)                 | exit 0                                                                                              |
-| `pnpm backup:local` → `pnpm restore:smoke`                  | PASSED (2.4 s)                                                                                      |
-| `pnpm build`                                                | exit 0                                                                                              |
+| Step                                                        | Result                                                                                                                                              |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sha256sum -c`                                              | OK                                                                                                                                                  |
+| extract → `autolemon-erp/`                                  | OK — no `.env`, `node_modules`, `.git`, `invitations-dev.txt`, backups, artifacts, `*.pem` or dumps                                                 |
+| `pnpm install --frozen-lockfile`                            | OK (Node 22.23.5, pnpm 12.18.0)                                                                                                                     |
+| `cp .env.example .env` → `pnpm db:migrate` → `pnpm db:seed` | 18 migrations applied (0001…0018); seed OK                                                                                                          |
+| `pnpm test:all`                                             | exit 0 — unit 69, integration 100 (incl. `sales-care` 4, `parts-search` 7), security 122, e2e 2 (axe on 7 Vendas screens); no API/Vite process left |
+| `pnpm security:scan` (as the CI verify job)                 | exit 0                                                                                                                                              |
+| `pnpm backup:local` → `pnpm restore:smoke`                  | PASSED (2.2 s)                                                                                                                                      |
+| `pnpm build`                                                | contracts + API + web (main 311 kB / 97 kB gzip; WMS chunk 150 kB, Sales chunk 53 kB)                                                               |
 
 The final archive differs from the clean-room archive only in this section.
 
 ## 6. Known vulnerabilities and residual risks
 
-- `pnpm audit`: production clean; 2 dev-only minimatch moderates under dated exceptions until
-  2026-12-31 (SEC-OPEN-009); the critical cross-spawn advisory is fixed by an override (7.1.2).
+- `pnpm audit`: no known vulnerabilities (2026-12-28); no exceptions; the critical cross-spawn
+  advisory stays fixed by an override (7.1.2).
 - Release blockers: SEC-OPEN-002/003/004 (corpus to be provisioned)/005/007/008/010/012/013/018 (see
   `docs/security/SECURITY_OPEN_ITEMS.md`).
 - Residual: staff may still use TOTP (phishable); API clients may omit the destination scan;

@@ -7,6 +7,7 @@
 import { type ReactNode, useState } from 'react';
 import { api, fmtDate, fmtMoney, fmtQty } from '../api';
 import { Button, ErrorNotice, Field, Form, Loading, Notice, Page, Panel, Pill, Select, Table, useAction, useLoad } from '../components/ui';
+import { addToDraft, setDraft, useSalesDraft } from '../sales-draft';
 import { useSession } from '../session';
 import { type FamilyRow, familyLabel, loadFamilies } from '../wms-data';
 
@@ -65,6 +66,8 @@ const FUELS: Array<{ value: string; label: string }> = [
   { value: 'OUTRO', label: 'Outro' },
 ];
 const fuelLabel = (f: string | null) => FUELS.find((x) => x.value === f)?.label ?? null;
+const vehicleLabel = (v: Pick<Vehicle, 'plate' | 'vin' | 'make' | 'model' | 'year'>) =>
+  [v.plate ?? v.vin, v.make, v.model, v.year].filter(Boolean).join(' ');
 const OUTCOME: Record<SearchRow['outcome'], [string, 'ok' | 'warn' | 'neutral']> = {
   FOUND: ['Encontrado', 'ok'],
   NOT_FOUND: ['Não encontrado', 'warn'],
@@ -106,7 +109,7 @@ function VehicleFacts({ v }: { v: Vehicle }) {
 }
 
 /** Manual entry of a vehicle the search did not find, pre-filled from the plate/VIN typed. */
-function VehicleForm({ result, onSaved }: { result: IdentifyResult; onSaved: () => void }) {
+function VehicleForm({ result, onSaved }: { result: IdentifyResult; onSaved: (v: { id: string; label: string }) => void }) {
   const [v, setV] = useState({
     plate: result.queryType === 'PLATE' ? result.query : '',
     vin: result.queryType === 'VIN' ? result.query : '',
@@ -135,8 +138,17 @@ function VehicleForm({ result, onSaved }: { result: IdentifyResult; onSaved: () 
             const body: Record<string, unknown> = { make: v.make, searchId: result.searchId };
             for (const k of ['plate', 'vin', 'model', 'version', 'engineCode', 'fuel'] as const) if (v[k].trim()) body[k] = v[k].trim();
             for (const k of ['year', 'engineCc', 'powerKw'] as const) if (v[k].trim()) body[k] = Number(v[k]);
-            await api('POST', '/api/sales/vehicles', body);
-            onSaved();
+            const r = await api<{ id: string }>('POST', '/api/sales/vehicles', body);
+            onSaved({
+              id: r.id,
+              label: vehicleLabel({
+                plate: v.plate || null,
+                vin: v.vin || null,
+                make: v.make,
+                model: v.model || null,
+                year: v.year ? Number(v.year) : null,
+              }),
+            });
           })
         }
       >
@@ -161,13 +173,29 @@ function VehicleForm({ result, onSaved }: { result: IdentifyResult; onSaved: () 
   );
 }
 
+/** Carries customer and vehicle to the order in preparation and opens the parts search. */
+function FindParts({ customerId, vehicle }: { customerId: string; vehicle: { id: string; label: string } }) {
+  return (
+    <div className="mt-4">
+      <Button
+        onClick={() => {
+          setDraft({ vehicle, ...(customerId ? { customerId } : {}) });
+          window.location.hash = '#/vendas/pesquisa';
+        }}
+      >
+        Procurar peças para este veículo
+      </Button>
+    </div>
+  );
+}
+
 /** Identification by plate or VIN, with the search history. */
 export function IdentificationPage() {
   const customers = useLoad(loadCustomers, []);
   const [customerId, setCustomerId] = useState('');
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<IdentifyResult>();
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; label: string }>();
   const history = useLoad(
     () => api<SearchRow[]>('GET', `/api/sales/vehicle-searches${customerId ? `?customerId=${customerId}` : ''}`),
     [customerId],
@@ -176,7 +204,7 @@ export function IdentificationPage() {
   const q = query.trim();
   const identify = () =>
     void a.run(async () => {
-      setSaved(false);
+      setSaved(undefined);
       setResult(await api<IdentifyResult>('POST', '/api/sales/vehicles/identify', { query: q, ...(customerId ? { customerId } : {}) }));
       history.reload();
     });
@@ -226,9 +254,13 @@ export function IdentificationPage() {
                   <Pill tone="ok">Veículo identificado</Pill>
                 </div>
                 <VehicleFacts v={result.vehicle} />
+                <FindParts customerId={customerId} vehicle={{ id: result.vehicle.id, label: vehicleLabel(result.vehicle) }} />
               </>
             ) : saved ? (
-              <Notice kind="ok">Veículo registado. A próxima pesquisa encontra-o.</Notice>
+              <>
+                <Notice kind="ok">Veículo registado. A próxima pesquisa encontra-o.</Notice>
+                <FindParts customerId={customerId} vehicle={saved} />
+              </>
             ) : (
               <div className="space-y-4">
                 <Notice kind="info">
@@ -244,7 +276,7 @@ export function IdentificationPage() {
                     ]}
                   />
                 )}
-                <VehicleForm result={result} onSaved={() => (setSaved(true), history.reload())} />
+                <VehicleForm result={result} onSaved={(v) => (setSaved(v), history.reload())} />
               </div>
             )}
           </Panel>
@@ -312,6 +344,7 @@ interface StockArticle {
   description: string;
   available: string;
   availability: string;
+  salePrice: string | null;
   salePriceWithVat: string | null;
 }
 const AVAIL: Record<string, [string, 'ok' | 'warn' | 'danger']> = {
@@ -322,8 +355,9 @@ const AVAIL: Record<string, [string, 'ok' | 'warn' | 'danger']> = {
 
 /** Cross-reference and technical search with free stock and price in the active warehouse. */
 export function PartsSearchPage() {
-  const { activeWh } = useSession();
+  const { activeWh, can } = useSession();
   const wh = activeWh!.id;
+  const draft = useSalesDraft();
   const families = useLoad(loadFamilies, []);
   const [ref, setRef] = useState('');
   const [familyId, setFamilyId] = useState('');
@@ -361,6 +395,14 @@ export function PartsSearchPage() {
       purpose={`Uma referência (de origem, de outra marca ou antiga) leva a todos os equivalentes, com stock em ${activeWh!.code} e preço.`}
       steps={['Escreva a referência ou escolha a família', 'Filtre por medidas', 'Veja equivalentes, stock e preço']}
     >
+      {(draft.vehicle || draft.lines.length > 0) && (
+        <Notice kind="info">
+          Encomenda em preparação{draft.vehicle && ` para ${draft.vehicle.label}`}: {draft.lines.length} artigo(s).{' '}
+          <a className="font-medium underline" href="#/vendas">
+            Abrir a encomenda
+          </a>
+        </Notice>
+      )}
       <Panel>
         <Form className="space-y-3" onSubmit={search}>
           <div className="grid items-end gap-3 md:grid-cols-[2fr_1fr_auto]">
@@ -472,6 +514,18 @@ export function PartsSearchPage() {
                 c: (r) => <Pill tone={AVAIL[r.availability]?.[1] ?? 'neutral'}>{AVAIL[r.availability]?.[0] ?? r.availability}</Pill>,
               },
               { h: 'Preço c/ IVA', c: (r) => (r.salePriceWithVat ? fmtMoney(r.salePriceWithVat) : 'Sem preço'), num: true },
+              ...(can('sales.manage')
+                ? [
+                    {
+                      h: 'Encomenda',
+                      c: (r: StockArticle) => (
+                        <Button small variant="secondary" disabled={!r.salePrice} onClick={() => addToDraft(r)}>
+                          Adicionar à encomenda
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </Panel>
@@ -897,6 +951,7 @@ export function CoresPage() {
 interface Settings {
   coreSupplierReturns: boolean;
   corePartialCredit: boolean;
+  vehicleSearchDays: number | null;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -924,13 +979,19 @@ function Check({ label, hint, checked, onChange }: { label: string; hint: string
 export function SalesSettingsPage() {
   const settings = useLoad(() => api<Settings>('GET', '/api/sales/settings'), []);
   const integrations = useLoad(() => api<Integration[]>('GET', '/api/admin/integrations'), []);
-  const [v, setV] = useState<{ coreSupplierReturns: boolean; corePartialCredit: boolean }>();
+  const [v, setV] = useState<{ coreSupplierReturns: boolean; corePartialCredit: boolean; days: string }>();
   const a = useAction();
   const s = settings.data;
-  const cur = v ?? (s && { coreSupplierReturns: s.coreSupplierReturns, corePartialCredit: s.corePartialCredit });
+  const cur =
+    v ??
+    (s && {
+      coreSupplierReturns: s.coreSupplierReturns,
+      corePartialCredit: s.corePartialCredit,
+      days: s.vehicleSearchDays ? String(s.vehicleSearchDays) : '',
+    });
   return (
     <Page title="Definições de vendas" purpose="Como a empresa trata os cascos e que integrações de dados estão preparadas.">
-      <Panel title="Cascos">
+      <Panel title="Cascos e privacidade">
         {!cur ? (
           <Loading />
         ) : (
@@ -938,7 +999,11 @@ export function SalesSettingsPage() {
             className="space-y-3"
             onSubmit={() =>
               void a.run(async () => {
-                await api('PUT', '/api/sales/settings', cur);
+                await api('PUT', '/api/sales/settings', {
+                  coreSupplierReturns: cur.coreSupplierReturns,
+                  corePartialCredit: cur.corePartialCredit,
+                  vehicleSearchDays: cur.days.trim() ? Number(cur.days) : null,
+                });
                 setV(undefined);
                 settings.reload();
               }, 'Definições guardadas. Valem para as encomendas confirmadas a partir de agora.')
@@ -962,6 +1027,17 @@ export function SalesSettingsPage() {
               checked={cur.corePartialCredit}
               onChange={(x) => setV({ ...cur, corePartialCredit: x })}
             />
+            <div className="max-w-sm">
+              <Field
+                label="Guardar o histórico de identificação (dias)"
+                value={cur.days}
+                onChange={(x) => setV({ ...cur, days: x })}
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="vazio = guardar sempre"
+                hint="Dados pessoais (RGPD): entre 30 e 3650 dias. As pesquisas mais antigas são apagadas automaticamente."
+              />
+            </div>
             <Notice kind="info">
               A alteração vale só para cascos de encomendas confirmadas depois de guardar. Os cascos já em curso mantêm as opções com que
               foram vendidos.

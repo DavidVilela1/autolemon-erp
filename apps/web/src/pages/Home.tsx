@@ -41,6 +41,15 @@ export interface Dashboard {
     throughput: { receiptsClosed: number; ordersDispatched: number; avgOrderHours: string | null };
     catalogue: { articles: number; withoutCost: number; withoutMargin: number; suppliers: number; families: number };
   };
+  /** Present when the Sales module is enabled (ADR-0042). */
+  sales: {
+    thisMonth: { orders: number; total: string };
+    drafts: number;
+    byMonth: Array<{ month: string; orders: number; total: string }>;
+    topCustomers: Array<{ number: string; name: string; total: string }>;
+    credit: { coresPendingValue: string; coresCreditDue: string; returnsCreditDue: string };
+    vehicleSearchesThisMonth: number;
+  } | null;
   system: {
     api: { node: string; uptimeSeconds: number; rssMb: number; heapUsedMb: number };
     http: {
@@ -328,6 +337,70 @@ function Modules({ d }: { d: Dashboard }) {
   );
 }
 
+const monthLabel = (m: string) =>
+  new Date(`${m}-01T12:00:00Z`).toLocaleDateString('pt-PT', { month: 'short', year: '2-digit', timeZone: 'Europe/Lisbon' });
+
+/** Sales figures: confirmed orders (with IVA), credit still to issue, identification use. */
+function SalesSection({ d }: { d: NonNullable<Dashboard['sales']> }) {
+  const totals = d.byMonth.map((m) => Number(m.total));
+  return (
+    <Section title="Vendas">
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          label="Vendido este mês (c/ IVA)"
+          value={fmtMoney(d.thisMonth.total)}
+          sub={`${pl(d.thisMonth.orders, 'encomenda confirmada', 'encomendas confirmadas')}`}
+        />
+        <Stat label="Encomendas em rascunho" value={num(d.drafts)} sub="Por confirmar" />
+        <Stat
+          label="Crédito por emitir"
+          value={fmtMoney((Number(d.credit.coresCreditDue) + Number(d.credit.returnsCreditDue)).toFixed(2))}
+          sub={`Cascos ${fmtMoney(d.credit.coresCreditDue)} · devoluções ${fmtMoney(d.credit.returnsCreditDue)}`}
+        />
+        <Stat
+          label="Cascos por devolver"
+          value={fmtMoney(d.credit.coresPendingValue)}
+          sub={`${num(d.vehicleSearchesThisMonth)} identificações de veículos este mês`}
+        />
+      </dl>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Panel title="Vendido por mês · últimos 6 meses">
+          <BarChart
+            label={`Total confirmado por mês, com IVA: ${d.byMonth.map((m) => `${monthLabel(m.month)} ${fmtMoney(m.total)}`).join(', ')}.`}
+            labels={d.byMonth.map((m) => monthLabel(m.month))}
+            up={totals}
+            tip={(i) =>
+              `${monthLabel(d.byMonth[i]!.month)} · ${fmtMoney(d.byMonth[i]!.total)} · ${pl(d.byMonth[i]!.orders, 'encomenda', 'encomendas')}`
+            }
+          />
+          <TableView>
+            <Table
+              rowKey={(m) => m.month}
+              rows={d.byMonth}
+              cols={[
+                { h: 'Mês', c: (m) => monthLabel(m.month) },
+                { h: 'Encomendas', c: (m) => num(m.orders), num: true },
+                { h: 'Total c/ IVA', c: (m) => fmtMoney(m.total), num: true },
+              ]}
+            />
+          </TableView>
+        </Panel>
+        <Panel title="Melhores clientes este ano">
+          <Table
+            rowKey={(c) => c.number}
+            rows={d.topCustomers}
+            empty="Sem vendas confirmadas este ano."
+            cols={[
+              { h: 'Cliente', c: (c) => `${c.number} · ${c.name}` },
+              { h: 'Total c/ IVA', c: (c) => fmtMoney(c.total), num: true },
+            ]}
+          />
+        </Panel>
+      </div>
+    </Section>
+  );
+}
+
 function WarehouseSection({ d }: { d: Dashboard['wms'] }) {
   const wh = d.warehouses;
   const sum = (f: (w: WarehouseFigures) => number) => wh.reduce((s, w) => s + f(w), 0);
@@ -598,6 +671,7 @@ export function HomePage() {
             <Modules d={data} />
           </Section>
           <WarehouseSection d={data.wms} />
+          {data.sales && <SalesSection d={data.sales} />}
           <SystemSection s={data.system} />
         </div>
       )}

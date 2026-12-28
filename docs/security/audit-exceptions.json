@@ -1,23 +1,4 @@
 {
   "policy": "Dependency-audit exceptions (scripts/lib.mjs evaluateAudit, docs/security/CI-CD-SECURITY.md). Only for advisories that affect development tooling alone; HIGH/CRITICAL in production dependencies always block. Each exception names one advisory id, has a reason, and expires within 90 days; the owner accepts it by committing this file. Remove an entry as soon as the advisory is fixed upstream.",
-  "exceptions": [
-    {
-      "advisory": "GHSA-g3hv-75wg-m249",
-      "package": "minimatch >=7.0.0 <11.0.1",
-      "severity": "moderate",
-      "openItem": "SEC-OPEN-009",
-      "reason": "ReDoS via globparts amplification in eslint/typescript-eslint (development tooling only, developer-written patterns). Moderate: reported, not blocking; listed so every accepted advisory is in one place.",
-      "recorded": "2026-11-18",
-      "expires": "2026-12-31"
-    },
-    {
-      "advisory": "GHSA-c859-jr93-m5j4",
-      "package": "minimatch >=7.4.0 <=11.0.7",
-      "severity": "moderate",
-      "openItem": "SEC-OPEN-009",
-      "reason": "Second minimatch ReDoS advisory on the same development-only path (eslint -> @eslint/config-array) matching developer-written patterns. Moderate: reported, not blocking; listed so every accepted advisory is in one place.",
-      "recorded": "2026-12-02",
-      "expires": "2026-12-31"
-    }
-  ]
+  "exceptions": []
 }

@@ -20,6 +20,8 @@ export interface PurgeResult {
   oneTimeTokens: number;
   domainOutbox: number;
   authThrottle: number;
+  /** Rows deleted by each module job, by job name. */
+  modules: Record<string, number>;
 }
 
 /** Periodic retention purge. */
@@ -33,6 +35,8 @@ export class RetentionService {
       'RETENTION_COMMAND_LOG_DAYS' | 'RETENTION_SESSION_DAYS' | 'RETENTION_TOKEN_DAYS' | 'RETENTION_OUTBOX_DAYS'
     >,
     private readonly audit: AuditService,
+    /** Purges owned by optional modules (e.g. Sales vehicle searches), each returning rows deleted. */
+    private readonly moduleJobs: Record<string, () => Promise<number>> = {},
   ) {}
 
   /** Runs one purge with the configured windows. */
@@ -50,9 +54,13 @@ export class RetentionService {
       oneTimeTokens: Number(r.one_time_tokens),
       domainOutbox: Number(r.domain_outbox),
       authThrottle: Number(r.auth_throttle),
+      modules: {},
     };
-    if (Object.values(result).some((n) => n > 0)) {
-      await this.audit.record({ action: 'system.retention.purge', resourceType: 'system', outcome: 'SUCCESS', details: { ...result } });
+    for (const [name, job] of Object.entries(this.moduleJobs)) result.modules[name] = await job();
+    const { modules, ...core } = result;
+    const counts = { ...core, ...modules };
+    if (Object.values(counts).some((n) => n > 0)) {
+      await this.audit.record({ action: 'system.retention.purge', resourceType: 'system', outcome: 'SUCCESS', details: counts });
     }
     return result;
   }

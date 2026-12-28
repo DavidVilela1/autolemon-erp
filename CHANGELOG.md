@@ -2,6 +2,58 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.31-WMS] — 2026-12-28
+
+Owner request ("do all"): the next Sales slice and the pending personal-data items (ADR-0042).
+Migration **0019** (additive). Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Added
+
+- **From search to sale:** "Procurar peças para este veículo" (Identificação) and "Adicionar à
+  encomenda" (Pesquisa de peças) build an order in preparation that the Encomendas form opens
+  with customer, vehicle and lines; **Venda ao balcão** creates and confirms in one step.
+- **Vehicle on the order** (`vehicleId`): shown on the order and in the list; orders found by
+  plate.
+- **Customer returns of goods** from dispatched orders: units go to a WMS inspection node as a
+  return (order number as reference); the value with IVA becomes credit due (DVC-<WH>-n).
+- **RGPD:** export of everything held about a customer (JSON) and erasure (anonymisation, visits
+  deleted, searches/vehicles unlinked; refused while cores, credit or drafts are open) — both
+  administrators, step-up, audited. Vehicle-search retention period in Vendas → Definições,
+  purged by the retention job (`app_sales_retention_purge`).
+- **Dashboard:** Sales section — sold this month, drafts, credit due, cores out, identifications,
+  6-month chart and top customers.
+- `pnpm lint` refuses files whose names differ only in letter case in one folder.
+- Tests: integration `sales-care` (4); e2e counter sale from identification; screenshots.
+
+### Fixed
+
+- v0.6.30 on Windows: `apps/web/src/pages/sales.ts` clashed with `Sales.tsx` (case-insensitive
+  file system) and TypeScript failed. Renamed to `sales-pages.ts` / `wms-pages.ts`.
+
+### Changed
+
+- `RetentionService` runs module purge jobs (`moduleJobs`) and audits their counts.
+- Docs: API, DATABASE, AUTH_AND_RBAC, THREAT_MODEL, manual 5a, NEXT_TASKS, PROJECT_STATE,
+  governance gate (SA-04, SA-08, SA-15).
+
+## [0.6.30-WMS] — 2026-12-28
+
+Housekeeping before the year end. No product change, no migration. Gate state stays
+**`WMS_IN_PROGRESS`**.
+
+### Changed
+
+- eslint 10.14.0 → **10.17.0** and typescript-eslint 8.72.1 → **8.77.0** (development only):
+  minimatch now resolves to 11.0.28, so the two minimatch advisories are fixed and their audit
+  exceptions (due to expire 2026-12-31, SEC-OPEN-009) are removed. `pnpm audit`: no known
+  vulnerabilities.
+- `pnpm-workspace.yaml`: the minimum-release-age exclusions for the November same-day patches
+  are removed (all now past the age limit; SEC-OPEN-011 closed).
+- Web app split by module: warehouse and Sales pages load as their own chunks the first time
+  they are opened. Main script 504 kB → 309 kB (97 kB gzip); WMS chunk 150 kB, Sales 46 kB.
+- Test `audit-policy`: an empty exceptions file is valid.
+- Docs: DEPENDENCIES, CI-CD-SECURITY, SECURITY_OPEN_ITEMS, ASVS (V15.2.1), PROJECT_STATE.
+
 ## [0.6.29-WMS] — 2026-12-28
 
 Owner request: a vehicle identification form (plate or VIN → make, model, year, engine, VIN;

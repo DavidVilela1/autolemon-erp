@@ -48,11 +48,10 @@ describe('Dependency-audit policy', () => {
     expect(evaluateAudit({ advisories: [moderate], prodIds: new Set(['GHSA-bbbb']), exceptions: [], today: '2026-11-18' }).ok).toBe(true);
   });
 
-  it('the repository exceptions file is well formed: one advisory id each, reason, open item, ≤ 90 days', () => {
+  it('the repository exceptions file is well formed (may be empty): one advisory id each, reason, open item, ≤ 90 days', () => {
     const { exceptions } = JSON.parse(readFileSync(resolve(ROOT, 'docs/security/audit-exceptions.json'), 'utf8')) as {
       exceptions: Array<Record<string, string>>;
     };
-    expect(exceptions.length).toBeGreaterThan(0);
     for (const e of exceptions) {
       expect(e.advisory).toMatch(/^GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/);
       expect(e.reason!.length).toBeGreaterThan(40);

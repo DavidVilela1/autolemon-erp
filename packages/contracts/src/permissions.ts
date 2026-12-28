@@ -67,6 +67,8 @@ export const STEP_UP_ACTIONS = [
   'security.alert.ack',
   'account.sessions.revoke',
   'users.sessions.revoke',
+  'customer.export',
+  'customer.erase',
 ] as const;
 /** Step-up action identifier. */
 export type StepUpAction = (typeof STEP_UP_ACTIONS)[number];

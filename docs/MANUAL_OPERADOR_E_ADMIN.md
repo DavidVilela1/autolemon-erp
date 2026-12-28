@@ -1,4 +1,4 @@
-# Manual do operador e do administrador — AutoLemon WMS v0.6.29
+# Manual do operador e do administrador — AutoLemon WMS v0.6.31
 
 Módulo responsável: WMS / formação. Público: operadores de armazém, chefes de armazém e
 administradores da empresa. Este manual descreve o que a aplicação faz **hoje**; não substitui a
@@ -94,6 +94,23 @@ chefe de armazém.
   orçamento ou nota de encomenda — em Portugal esses documentos têm de sair de um programa
   certificado, tal como as faturas. A faturação será um módulo próprio.
 - Confirmar e anular também pedem a permissão de gerir saídas do armazém.
+- **Do veículo à venda:** depois de identificar o veículo, _Procurar peças para este veículo_ abre
+  a pesquisa com o cliente e o veículo; em cada artigo, _Adicionar à encomenda_. A faixa
+  «Encomenda em preparação» leva a _Encomendas_, onde o formulário já tem o cliente, o veículo e
+  as linhas: _Criar encomenda_ (rascunho) ou **_Venda ao balcão_** (cria e confirma de uma vez; se
+  faltar stock, fica em rascunho com o aviso). A encomenda mostra o veículo; a lista encontra
+  encomendas pela matrícula. A encomenda em preparação perde-se se recarregar a página.
+- **Devoluções do cliente:** numa encomenda confirmada com artigos expedidos, painel _Devoluções do
+  cliente_ → quantidade por linha e zona de inspeção → _Registar devolução_. Os artigos entram no
+  armazém em inspeção (Armazém → Devoluções decide se voltam a stock) e o valor com IVA fica como
+  crédito por emitir na ficha do cliente. Não se devolve mais do que foi expedido.
+- **Dados pessoais (RGPD, só Administradores):** na ficha do cliente, _Exportar dados do cliente_
+  descarrega um ficheiro com tudo o que se guarda sobre ele; _Apagar dados pessoais_ (escreva o
+  número do cliente para confirmar) retira nome, NIF, contactos, morada, notas e visitas; as
+  encomendas ficam como «Cliente apagado». Não é possível apagar enquanto houver cascos por
+  devolver, crédito por emitir ou encomendas em rascunho. Ambos pedem nova verificação (MFA). Em
+  _Definições_, «Guardar o histórico de identificação (dias)» apaga automaticamente as pesquisas
+  mais antigas (vazio = guardar sempre).
 - **Identificação** (veículo do cliente): escolha o cliente (opcional) → escreva a **matrícula**
   (AA-00-00, 00-00-AA, 00-AA-00 ou AA-00-AA, com ou sem traços) ou o **VIN** (17 caracteres) →
   _Identificar_. Se o veículo já estiver registado, aparecem marca, modelo, versão, ano, motor,

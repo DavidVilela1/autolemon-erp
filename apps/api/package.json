@@ -1,6 +1,6 @@
 {
   "name": "@autolemon/api",
-  "version": "0.6.29",
+  "version": "0.6.31",
   "private": true,
   "type": "module",
   "description": "AutoLemon ERP API: NestJS modular monolith (platform + autonomous WMS).",

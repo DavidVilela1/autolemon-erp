@@ -43,6 +43,8 @@ interface CustomerDetail {
   spentThisYear: string;
   spentByYear: Array<{ year: number; total: string; orders: number }>;
   cores: { pendingQty: string; pendingValue: string; creditDue: string };
+  returnsCreditDue: string;
+  erasedAt: string | null;
 }
 interface PriceTable {
   id: string;
@@ -427,6 +429,7 @@ function CustomerCard({ c, manage, onEdit, reload }: { c: CustomerDetail; manage
                 Number(c.cores.pendingQty) > 0 ? `${fmtQty(c.cores.pendingQty)} · ${fmtMoney(c.cores.pendingValue)} de caução` : 'Nenhum',
               ],
               ['Crédito de cascos por emitir', fmtMoney(c.cores.creditDue)],
+              ['Crédito de devoluções por emitir', fmtMoney(c.returnsCreditDue)],
             ]}
           />
           <Table
@@ -445,7 +448,61 @@ function CustomerCard({ c, manage, onEdit, reload }: { c: CustomerDetail; manage
         </p>
       </Panel>
       <Visits id={c.id} manage={manage} onAdded={reload} />
+      <PersonalData c={c} onErased={reload} />
     </div>
+  );
+}
+
+/** RGPD: export everything held about the customer, or erase the personal data (administrators). */
+function PersonalData({ c, onErased }: { c: CustomerDetail; onErased: () => void }) {
+  const { session, withStepUp } = useSession();
+  const [confirm, setConfirm] = useState('');
+  const a = useAction();
+  if (session?.user.role !== 'ADMIN') return null;
+  const download = () =>
+    void a.run(async () => {
+      const data = await withStepUp(() => api('GET', `/api/sales/customers/${c.id}/export`));
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `dados-${c.number}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }, 'Ficheiro com os dados do cliente descarregado.');
+  return (
+    <Panel title="Dados pessoais (RGPD)">
+      {c.erasedAt ? (
+        <p className="text-sm">Dados pessoais apagados em {fmtDate(c.erasedAt)}. As encomendas ficam, sem dados pessoais.</p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-ink-soft">
+            Exportar: ficheiro com tudo o que a empresa guarda sobre o cliente (ficha, contactos, visitas, encomendas, pesquisas, cascos,
+            devoluções). Apagar: retira nome, NIF, contactos, morada, notas e visitas, e desliga pesquisas e veículos; as encomendas ficam
+            como «Cliente apagado». Ambos pedem nova verificação e ficam no registo de auditoria.
+          </p>
+          <Button variant="secondary" disabled={a.busy} onClick={download}>
+            Exportar dados do cliente
+          </Button>
+          <Form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={() =>
+              void a.run(async () => {
+                await withStepUp(() => api('POST', `/api/sales/customers/${c.id}/erase`));
+                setConfirm('');
+                onErased();
+              }, 'Dados pessoais apagados.')
+            }
+          >
+            <Field label={`Para apagar, escreva ${c.number}`} value={confirm} onChange={setConfirm} maxLength={40} />
+            <Button type="submit" variant="secondary" disabled={a.busy || confirm.trim() !== c.number}>
+              Apagar dados pessoais
+            </Button>
+          </Form>
+        </div>
+      )}
+      <ErrorNotice error={a.error} />
+      {a.message && <Notice kind="ok">{a.message}</Notice>}
+    </Panel>
   );
 }
 

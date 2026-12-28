@@ -59,13 +59,16 @@ current password). Confirming enrolment revokes all sessions and replaces recove
 - Step-up: `POST /api/auth/step-up` (fresh TOTP) or `POST /api/auth/step-up/passkey` stamps the
   session; valid 5 min for: role change (admin creation), warehouse re-assignment, MFA reset,
   password reset, key rotation, CSV export, inventory adjustment, reversal, release of blocked
-  stock, count approval, PII read, passkey registration/removal, recovery-code regeneration.
+  stock, count approval, PII read, passkey registration/removal, recovery-code regeneration,
+  customer personal-data export and erasure (`customer.export` / `customer.erase`, administrators
+  only, v0.6.31).
 - Self-service (`/api/auth/password/change`, `/sessions`, `/sessions/:id/revoke`,
   `/sessions/revoke-others`, `/recovery-codes/regenerate`, `/passkeys…`): password change needs
   the current password, is throttled (5 failures) and revokes every other session; users list
   and revoke only their own sessions (others' ids → 404).
 - Retention: ended sessions, used tokens and old idempotency rows are purged by
-  `app_retention_purge` (ADR-0020).
+  `app_retention_purge` (ADR-0020); vehicle searches older than the company's chosen period by
+  `app_sales_retention_purge` (ADR-0042).
 - No JWT, no bearer tokens in browser storage (ADR-0003).
 - **Concurrent sessions (ASVS 5.0 V7.1.2):** no fixed maximum — warehouse staff legitimately use a
   desktop and a hand-held/tablet at the same time. Compensating controls: every session is

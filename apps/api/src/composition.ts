@@ -25,6 +25,7 @@ import { SystemOverview } from './platform/monitoring/system-overview.js';
 import { SecuritySignals } from './platform/audit/security-signals.js';
 import { configureBreachedCorpus } from './platform/auth/breached-corpus.js';
 import { CoresService } from './sales/cores.service.js';
+import { CustomerCareService } from './sales/customer-care.service.js';
 import { SalesService } from './sales/sales.service.js';
 import { VehicleService } from './sales/vehicle.service.js';
 import { CountService } from './wms/count.service.js';
@@ -83,6 +84,8 @@ export interface Services {
   vehicles: VehicleService;
   /** Sales: cores (cascos) and reconstructions. */
   cores: CoresService;
+  /** Sales: customer returns, personal-data export/erasure, dashboard figures. */
+  care: CustomerCareService;
 }
 
 /** Selects the key provider; local-dev is refused in production by loadConfig. */
@@ -108,6 +111,10 @@ export function buildServices(cfg: AppConfig): Services {
   const skus = new SkuService(database, audit);
   const stock = new StockService(runner, audit, step);
   const outbound = new OutboundService(runner, crypto);
+  const returns = new ReturnsService(runner);
+  const sales = new SalesService(database, crypto, skus, stock, outbound);
+  // No vehicle-data provider is connected (ADR-0041): searches use saved vehicles only.
+  const vehicles = new VehicleService(database, null);
   return {
     cfg,
     modules,
@@ -119,7 +126,7 @@ export function buildServices(cfg: AppConfig): Services {
     account: new AccountService(database, cfg, audit, auth, throttle),
     admin: new AdminService(database, audit, auth, crypto, step),
     outbox: new OutboxDispatcher(database),
-    retention: new RetentionService(database, cfg, audit),
+    retention: new RetentionService(database, cfg, audit, { vehicleSearches: () => vehicles.purgeHistory() }),
     monitor,
     signals: new SecuritySignals(audit),
     metrics,
@@ -131,14 +138,14 @@ export function buildServices(cfg: AppConfig): Services {
     inbound: new InboundService(runner),
     outbound,
     transfers: new TransferService(runner, database, audit),
-    returns: new ReturnsService(runner),
+    returns,
     counts: new CountService(runner, audit, step),
     replenishment: new ReplenishmentService(runner),
     reports: new ReportService(runner, database, audit, step),
     parts: new PartsService(database),
-    sales: new SalesService(database, crypto, skus, stock, outbound),
-    // No vehicle-data provider is connected (ADR-0041): searches use saved vehicles only.
-    vehicles: new VehicleService(database, null),
+    sales,
+    vehicles,
+    care: new CustomerCareService(database, sales, outbound, returns, audit, step),
     cores: new CoresService(database, audit),
   };
 }

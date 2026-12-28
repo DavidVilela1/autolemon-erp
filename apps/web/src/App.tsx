@@ -10,7 +10,7 @@
  * Hiding navigation items is a usability aid only — the API enforces every permission and
  * warehouse scope server-side.
  */
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowLeftRight,
@@ -46,22 +46,39 @@ import {
 } from 'lucide-react';
 import { Logo } from './components/Logo';
 import { api } from './api';
-import { Button, Field, Form } from './components/ui';
+import { Button, Field, Form, Loading } from './components/ui';
 import { AccountPage } from './pages/Account';
 import { AdminPage, AuditPage, SecurityPage } from './pages/Admin';
 import { EnrollmentPage, LoginPage, ResetPasswordPage } from './pages/Auth';
-import { InboundPage, PutawayPage } from './pages/Inbound';
 import { HomePage } from './pages/Home';
-import { CountsPage, ReplenishmentPage, ReturnsPage, TransfersPage } from './pages/Operations';
-import { OutboundPage } from './pages/Outbound';
-import { CustomersPage, PriceTablesPage } from './pages/Customers';
-import { CoresPage, IdentificationPage, PartsSearchPage, SalesSettingsPage } from './pages/Parts';
-import { SalesOrdersPage } from './pages/Sales';
-import { CorrectionsPage, ReportsPage } from './pages/Reports';
-import { LabelsPage, SkusPage } from './pages/Skus';
-import { StockPage } from './pages/Stock';
-import { StructurePage } from './pages/Structure';
 import { useSession } from './session';
+
+/** A page from a module chunk, fetched the first time it is shown. */
+function lazyPage<M extends Record<string, ComponentType>>(load: () => Promise<M>, name: keyof M) {
+  return lazy(async () => ({ default: (await load())[name]! }));
+}
+const wms = () => import('./pages/wms-pages');
+const sales = () => import('./pages/sales-pages');
+const InboundPage = lazyPage(wms, 'InboundPage');
+const PutawayPage = lazyPage(wms, 'PutawayPage');
+const CountsPage = lazyPage(wms, 'CountsPage');
+const ReplenishmentPage = lazyPage(wms, 'ReplenishmentPage');
+const ReturnsPage = lazyPage(wms, 'ReturnsPage');
+const TransfersPage = lazyPage(wms, 'TransfersPage');
+const OutboundPage = lazyPage(wms, 'OutboundPage');
+const CorrectionsPage = lazyPage(wms, 'CorrectionsPage');
+const ReportsPage = lazyPage(wms, 'ReportsPage');
+const LabelsPage = lazyPage(wms, 'LabelsPage');
+const SkusPage = lazyPage(wms, 'SkusPage');
+const StockPage = lazyPage(wms, 'StockPage');
+const StructurePage = lazyPage(wms, 'StructurePage');
+const CustomersPage = lazyPage(sales, 'CustomersPage');
+const PriceTablesPage = lazyPage(sales, 'PriceTablesPage');
+const CoresPage = lazyPage(sales, 'CoresPage');
+const IdentificationPage = lazyPage(sales, 'IdentificationPage');
+const PartsSearchPage = lazyPage(sales, 'PartsSearchPage');
+const SalesSettingsPage = lazyPage(sales, 'SalesSettingsPage');
+const SalesOrdersPage = lazyPage(sales, 'SalesOrdersPage');
 
 interface RouteDef {
   path: string;
@@ -563,7 +580,7 @@ export function App() {
         </nav>
         <div key={route?.path} className="animate-rise">
           {activeWh || layout === 'erp' || route?.path === '/conta' ? (
-            route?.render()
+            <Suspense fallback={<Loading />}>{route?.render()}</Suspense>
           ) : (
             <p>Sem armazém atribuído. Contacte o administrador.</p>
           )}

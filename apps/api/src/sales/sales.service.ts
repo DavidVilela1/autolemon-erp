@@ -55,6 +55,8 @@ const VAT = sql`round((${NET} + ${CORE}) * l.vat_pct / 100, 2)`;
 const TOTALS = sql`SELECT count(*)::int AS lines, coalesce(sum(${NET}), 0)::text AS net, coalesce(sum(${CORE}), 0)::text AS core,
   coalesce(sum(${VAT}), 0)::text AS vat, coalesce(sum(${NET} + ${CORE} + ${VAT}), 0)::text AS total
   FROM sales_order_lines l WHERE l.order_id = o.id`;
+/** Totals of order `o` (lateral subquery), for other Sales services. */
+export const ORDER_TOTALS = TOTALS;
 
 /**
  * Users who may be a customer's salesperson: not disabled (an invited seller can be assigned
@@ -169,7 +171,7 @@ export class SalesService {
         tx,
         sql`SELECT c.id, c.number, c.kind, c.name, c.tax_id AS "taxId", c.country, c.region, c.city, c.note, c.active,
               c.invoice_type AS "invoiceType", c.payment_days AS "paymentDays", c.credit_limit::text AS "creditLimit",
-              c.created_at AS "createdAt", c.contact_enc,
+              c.created_at AS "createdAt", c.erased_at AS "erasedAt", c.contact_enc,
               CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name, 'discountPct', p.discount_pct::text) END
                 AS "priceTable",
               CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.display_name) END AS salesperson,
@@ -196,6 +198,10 @@ export class SalesService {
             FROM sales_orders o CROSS JOIN LATERAL (${TOTALS}) t
             WHERE o.customer_id = ${id} AND o.status = 'CONFIRMED' GROUP BY 1 ORDER BY 1 DESC`,
       ),
+      // Goods returned (ADR-0042), credit due until a credit note can be issued.
+      returnsCreditDue: (
+        await one<{ v: string }>(tx, sql`SELECT coalesce(sum(credit_due), 0)::text AS v FROM sales_returns WHERE customer_id = ${id}`)
+      ).v,
       // Cores still to come back, and credit due for those that did (no credit note exists yet).
       cores: await one<{ pendingQty: string; pendingValue: string; creditDue: string }>(
         tx,
@@ -360,13 +366,14 @@ export class SalesService {
       rows<{ outboundId: string | null } & Record<string, unknown>>(
         tx,
         sql`SELECT o.id, o.number, o.status, o.created_at AS "createdAt", o.confirmed_at AS "confirmedAt", o.outbound_id AS "outboundId",
-              c.id AS "customerId", c.number AS "customerNumber", c.name AS "customerName", t.lines, t.net, t.vat, t.total
-            FROM sales_orders o JOIN customers c ON c.id = o.customer_id
+              c.id AS "customerId", c.number AS "customerNumber", c.name AS "customerName", v.plate, t.lines, t.net, t.vat, t.total
+            FROM sales_orders o JOIN customers c ON c.id = o.customer_id LEFT JOIN vehicles v ON v.id = o.vehicle_id
             CROSS JOIN LATERAL (${TOTALS}) t
             WHERE o.warehouse_id = ${warehouseId}
               AND (${f.status ?? null}::text IS NULL OR o.status = ${f.status ?? null})
               AND (${f.customerId ?? null}::uuid IS NULL OR o.customer_id = ${f.customerId ?? null})
-              AND (${like}::text IS NULL OR o.number LIKE ${like} OR c.name_norm LIKE ${like})
+              AND (${like}::text IS NULL OR o.number LIKE ${like} OR c.name_norm LIKE ${like}
+                OR replace(v.plate, '-', '') LIKE replace(${like}, '-', ''))
             ORDER BY o.created_at DESC LIMIT ${f.limit}`,
       ),
     );
@@ -389,8 +396,11 @@ export class SalesService {
         sql`SELECT o.id, o.number, o.status, o.revision, o.note, o.created_at AS "createdAt", o.confirmed_at AS "confirmedAt",
               o.cancelled_at AS "cancelledAt", o.outbound_id AS "outboundId",
               json_build_object('id', c.id, 'number', c.number, 'name', c.name, 'taxId', c.tax_id) AS customer,
+              CASE WHEN v.id IS NOT NULL THEN json_build_object('id', v.id, 'plate', v.plate, 'vin', v.vin, 'make', v.make, 'model', v.model,
+                'year', v.year) END AS vehicle,
               t.lines AS "lineCount", t.net, t.core, t.vat, t.total
-            FROM sales_orders o JOIN customers c ON c.id = o.customer_id CROSS JOIN LATERAL (${TOTALS}) t
+            FROM sales_orders o JOIN customers c ON c.id = o.customer_id LEFT JOIN vehicles v ON v.id = o.vehicle_id
+            CROSS JOIN LATERAL (${TOTALS}) t
             WHERE o.id = ${id} AND o.warehouse_id = ${warehouseId}`,
         'Encomenda',
       );
@@ -433,8 +443,9 @@ export class SalesService {
       const id = randomUUID();
       const number = await nextNumber(tx, actor.companyId, wh.code, 'ENC');
       await tx.execute(
-        sql`INSERT INTO sales_orders (id, company_id, warehouse_id, number, customer_id, status, note, created_by)
-            VALUES (${id}, ${actor.companyId}, ${warehouseId}, ${number}, ${input.customerId}, 'DRAFT', ${input.note ?? null}, ${actor.userId})`,
+        sql`INSERT INTO sales_orders (id, company_id, warehouse_id, number, customer_id, vehicle_id, status, note, created_by)
+            VALUES (${id}, ${actor.companyId}, ${warehouseId}, ${number}, ${input.customerId}, ${input.vehicleId ?? null}, 'DRAFT',
+              ${input.note ?? null}, ${actor.userId})`,
       );
       await this.insertLines(tx, actor.companyId, warehouseId, id, priced);
       return { id, number };

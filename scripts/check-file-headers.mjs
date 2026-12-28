@@ -6,6 +6,8 @@
  *     module (@module or "owning module"), SQL migrations with an "Owning module:" banner;
  *  2. every exported function/class/interface/type/const in application code has a preceding
  *     JSDoc/TSDoc block.
+ *  3. no two files in one folder import as the same name on a case-insensitive file system
+ *     (Windows, macOS): `sales.ts` next to `Sales.tsx` breaks the build there.
  * Manual review still covers comment quality; this check prevents silent omissions.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -21,7 +23,14 @@ const walk = (d) =>
 let checkedFiles = 0;
 let checkedExports = 0;
 for (const dir of dirs) {
+  const seen = new Map();
   for (const f of walk(join(ROOT, dir))) {
+    const key = f.replace(/\.(d\.ts|tsx?|mjs|js|sql|json|css)$/, '').toLowerCase();
+    const prev = seen.get(key);
+    if (prev && prev !== f && prev.replace(/\.[^./]+$/, '') !== f.replace(/\.[^./]+$/, '')) {
+      problems.push(`${relative(ROOT, f)}: same import name as ${relative(ROOT, prev)} on Windows/macOS (differs only in letter case)`);
+    }
+    seen.set(key, f);
     const rel = relative(ROOT, f).replace(/\\/g, '/');
     if (!/\.(ts|tsx|mjs|sql)$/.test(f)) continue;
     const text = readFileSync(f, 'utf8');

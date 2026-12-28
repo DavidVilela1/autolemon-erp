@@ -162,6 +162,15 @@ export class VehicleService {
     );
   }
 
+  /**
+   * Deletes vehicle searches older than each company's chosen period (Vendas → Definições;
+   * none by default). Run by the retention job, without a tenant context (ADR-0042).
+   */
+  async purgeHistory(): Promise<number> {
+    const r = await this.database.systemTx((tx) => one<{ n: string }>(tx, sql`SELECT app_sales_retention_purge()::text AS n`));
+    return Number(r.n);
+  }
+
   /** One saved vehicle. */
   async vehicle(actor: Actor, id: string) {
     requirePermission(actor, 'sales.view');

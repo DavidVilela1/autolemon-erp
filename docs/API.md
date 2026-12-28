@@ -1,4 +1,4 @@
-# API — AutoLemon ERP v0.6.29
+# API — AutoLemon ERP v0.6.31
 
 Owning module: platform/http. The machine-readable spec is **generated from the code**:
 `docs/api/openapi.json` (OpenAPI 3.1, 89 operations). Regenerate with
@@ -243,3 +243,20 @@ customerName, queryType, query, outcome, make, model, year, plate, vin }]`.
 …/core-supplier-returns/{id}/credited` `{ amount }`.
 - `GET /api/sales/customers/{id}` adds `cores { pendingQty, pendingValue, creditDue }`.
 - `GET /api/admin/integrations` (administrators) → TecDoc and vehicle data, `status: NO_CONNECTOR`.
+
+## Sales after the sale (v0.6.31, ADR-0042)
+
+- `POST /api/sales/w/{wh}/orders` takes `vehicleId?`; orders return `vehicle` (detail) and
+  `plate` (list); `q` also matches the plate (with or without dashes).
+- `POST /api/sales/w/{wh}/orders/{id}/returns` `{ inspectionNodeId, lines[{ lineNo, qty }], note? }`
+  → `{ id, number (DVC-…), wmsReturnNumber, creditDue }`; `400` above what was ordered or dispatched
+  minus earlier returns; `409` for an order that is not confirmed. Also needs `wms.returns`.
+  `GET …/orders/{id}/returns` → returns with lines and the WMS return status.
+- `GET /api/sales/customers/{id}` adds `returnsCreditDue` and `erasedAt`.
+- `GET /api/sales/customers/{id}/export` → JSON with the record, visits, orders, vehicle searches,
+  cores and returns; `POST /api/sales/customers/{id}/erase` → `{ erased, visits, searches }`.
+  Both: administrators, step-up (`customer.export` / `customer.erase`), audited; erase `409
+CUSTOMER_HAS_OPEN_ITEMS` while cores, credit or drafts are open, `409 ALREADY_ERASED`.
+- `PUT /api/sales/settings` takes `vehicleSearchDays` (30–3650, `null` = kept, omitted = unchanged).
+- `GET /api/admin/dashboard` adds `sales { thisMonth, drafts, byMonth[6], topCustomers[5], credit,
+vehicleSearchesThisMonth }` when Sales is enabled (else `null`).

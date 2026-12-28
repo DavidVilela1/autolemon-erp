@@ -12,14 +12,14 @@ installs use `--frozen-lockfile`. Registry: https://registry.npmjs.org/<package>
 | ---------- | ------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Node.js    | 26.x LTS           | engines `>=22.12.0`; **verified on 22.23.4**          | nodejs.org was unreachable from the build environment; Node 26 could not be installed. CI should run 26.x (SEC-OPEN-010). |
 | pnpm       | latest             | **12.18.0** (`packageManager`)                        | latest stable; supply-chain policy (minimum release age) active                                                           |
-| TypeScript | 7.x                | **6.0.3**                                             | `typescript-eslint` 8.72.1 peer range is `>=4.8.4 <6.1.0`; TS 7.0.2 (native compiler) would break linting. ADR-0002.      |
+| TypeScript | 7.x                | **6.0.3**                                             | `typescript-eslint` 8.77.0 peer range is `>=4.8.4 <6.1.0`; TS 7.0.2 (native compiler) would break linting. ADR-0002.      |
 | PostgreSQL | 18.x               | Compose: `postgres:18-alpine`; **tests ran on 16.15** | Docker Hub blocked in build env; no 17/18-only features used. Pin image digest after first pull.                          |
 
 ## Runtime (production) dependencies
 
 | Package                                                | Version       | License                 | Published  | Notes                                                                                                              |
 | ------------------------------------------------------ | ------------- | ----------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| @nestjs/core, @nestjs/common, @nestjs/platform-fastify | 12.4.2        | MIT                     | 2026-11-09 | same-day patch across 11.x/12.x lines (likely fixes) → excluded from min-release-age (SEC-OPEN-011)                |
+| @nestjs/core, @nestjs/common, @nestjs/platform-fastify | 12.4.2        | MIT                     | 2026-11-09 | same-day patch across 11.x/12.x lines (likely fixes); min-release-age exclusion removed 2026-12-28 (SEC-OPEN-011)  |
 | fastify                                                | 5.12.8        | MIT                     | 2026-11-02 | peer of platform-fastify                                                                                           |
 | @fastify/cookie                                        | 11.1.5        | MIT                     | 2026-10-27 |                                                                                                                    |
 | reflect-metadata / rxjs                                | 0.2.2 / 7.8.2 | Apache-2.0 / Apache-2.0 |            | Nest peers                                                                                                         |
@@ -56,14 +56,14 @@ installs use `--frozen-lockfile`. Registry: https://registry.npmjs.org/<package>
   OpenAPI generator (no decorator metadata reflection).
 - **react-router** — tiny hash router suffices (ADR-0007).
 
-## Security advisories (pnpm audit, 2026-12-02)
+## Security advisories (pnpm audit, 2026-12-28)
 
-| Advisory                                                              | Severity | Path                            | Runtime? | Decision                                                                       |
-| --------------------------------------------------------------------- | -------- | ------------------------------- | -------- | ------------------------------------------------------------------------------ |
-| GHSA-g3hv-75wg-m249 minimatch ReDoS (<11.0.1)                         | moderate | eslint, typescript-eslint (dev) | No       | Accepted until 2026-12-31 (SEC-OPEN-009)                                       |
-| GHSA-fc5q-39xc-vjpf picomatch ReDoS                                   | high     | dev                             | No       | Closed 2026-12-02 — no longer reported by `pnpm audit` (SEC-OPEN-020)          |
-| GHSA-ghv9-86vm-4v8m cross-spawn command injection on Windows (<7.1.0) | critical | eslint (dev)                    | No       | **Fixed 2026-12-02**: `overrides: cross-spawn: 7.1.2` in `pnpm-workspace.yaml` |
-| GHSA-c859-jr93-m5j4 minimatch ReDoS (<=11.0.7)                        | moderate | eslint (dev)                    | No       | Accepted until 2026-12-31 (SEC-OPEN-009)                                       |
+| Advisory                                                              | Severity | Path                            | Runtime? | Decision                                                                                                              |
+| --------------------------------------------------------------------- | -------- | ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| GHSA-g3hv-75wg-m249 minimatch ReDoS (<11.0.1)                         | moderate | eslint, typescript-eslint (dev) | No       | **Fixed 2026-12-28**: eslint 10.17.0 / typescript-eslint 8.77.0 → minimatch 11.0.28; exception removed (SEC-OPEN-009) |
+| GHSA-fc5q-39xc-vjpf picomatch ReDoS                                   | high     | dev                             | No       | Closed 2026-12-02 — no longer reported by `pnpm audit` (SEC-OPEN-020)                                                 |
+| GHSA-ghv9-86vm-4v8m cross-spawn command injection on Windows (<7.1.0) | critical | eslint (dev)                    | No       | **Fixed 2026-12-02**: `overrides: cross-spawn: 7.1.2` in `pnpm-workspace.yaml`                                        |
+| GHSA-c859-jr93-m5j4 minimatch ReDoS (<=11.0.7)                        | moderate | eslint (dev)                    | No       | **Fixed 2026-12-28**: eslint 10.17.0 / typescript-eslint 8.77.0 → minimatch 11.0.28; exception removed (SEC-OPEN-009) |
 
 No high/critical advisories. `pnpm security:scan` re-checks on every run (blocks HIGH/CRITICAL).
 

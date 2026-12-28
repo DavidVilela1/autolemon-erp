@@ -50,6 +50,7 @@ export class AdminController {
       generatedAt: new Date().toISOString(),
       modules: this.s.modules.map((m) => ({ id: m.id, version: m.version, description: m.description })),
       wms: await this.s.wmsDashboard.overview(actor),
+      sales: this.s.modules.some((m) => m.id === 'sales') ? await this.s.care.dashboard(actor) : null,
       system,
     };
   }
