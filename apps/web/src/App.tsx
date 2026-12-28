@@ -17,6 +17,7 @@ import {
   ChartColumn,
   ChevronRight,
   ChevronLeft,
+  CarFront,
   ClipboardCheck,
   History,
   House,
@@ -27,12 +28,15 @@ import {
   Package,
   PackageSearch,
   Percent,
+  Recycle,
   RefreshCw,
   ReceiptText,
   ScrollText,
+  Search,
   Settings,
   ShieldCheck,
   ShoppingCart,
+  SlidersHorizontal,
   Tag,
   Truck,
   Undo2,
@@ -51,6 +55,7 @@ import { HomePage } from './pages/Home';
 import { CountsPage, ReplenishmentPage, ReturnsPage, TransfersPage } from './pages/Operations';
 import { OutboundPage } from './pages/Outbound';
 import { CustomersPage, PriceTablesPage } from './pages/Customers';
+import { CoresPage, IdentificationPage, PartsSearchPage, SalesSettingsPage } from './pages/Parts';
 import { SalesOrdersPage } from './pages/Sales';
 import { CorrectionsPage, ReportsPage } from './pages/Reports';
 import { LabelsPage, SkusPage } from './pages/Skus';
@@ -102,6 +107,42 @@ const ROUTES: RouteDef[] = [
     label: 'Clientes',
     perm: 'sales.view',
     render: () => <CustomersPage />,
+  },
+  {
+    path: '/vendas/identificacao',
+    icon: CarFront,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Identificação',
+    perm: 'sales.view',
+    render: () => <IdentificationPage />,
+  },
+  {
+    path: '/vendas/pesquisa',
+    icon: Search,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Pesquisa de peças',
+    perm: 'sales.view',
+    render: () => <PartsSearchPage />,
+  },
+  {
+    path: '/vendas/cascos',
+    icon: Recycle,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Cascos',
+    perm: 'sales.view',
+    render: () => <CoresPage />,
+  },
+  {
+    path: '/vendas/definicoes',
+    icon: SlidersHorizontal,
+    module: 'sales',
+    group: 'Vendas',
+    label: 'Definições',
+    admin: true,
+    render: () => <SalesSettingsPage />,
   },
   {
     path: '/vendas/tabelas',

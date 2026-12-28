@@ -5,20 +5,30 @@
  * @module sales/http
  *
  * Company-level:   /api/sales/customers[/:id/visits], /api/sales/price-tables, /api/sales/salespeople
- * Warehouse-level: /api/sales/w/:wh/orders, /api/sales/w/:wh/articles
+ * Company-level:   /api/sales/vehicles[/identify], /api/sales/vehicle-searches, /api/sales/settings, /api/sales/core-values
+ * Warehouse-level: /api/sales/w/:wh/orders, /api/sales/w/:wh/articles, /api/sales/w/:wh/cores, …/core-supplier-returns
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
 import {
+  CoreDepositQuery,
+  CoreReturnInput,
+  CoreSupplierCreditInput,
+  CoreSupplierReturnInput,
+  CoreValueInput,
   CreateCustomerInput,
   CreatePriceTableInput,
   CreateSalesOrderInput,
   CustomerQuery,
   CustomerVisitInput,
+  IdentifyVehicleInput,
   ReplaceSalesLinesInput,
   SalesArticleQuery,
   SalesOrderQuery,
+  SalesSettingsInput,
   UpdateCustomerInput,
   UpdatePriceTableInput,
+  VehicleInput,
+  VehicleSearchQuery,
 } from '@autolemon/contracts';
 import { SERVICES, type Services } from '../composition.js';
 import { actorOf, type AppRequest, parse, uuidParam } from './http-util.js';
@@ -91,8 +101,7 @@ export class SalesController {
   /** Articles for an order line: free stock here and sale price. */
   @Get('w/:wh/articles')
   articles(@Req() req: AppRequest, @Param('wh') wh: string, @Query() q: unknown) {
-    const f = parse(SalesArticleQuery, q);
-    return this.s.sales.articles(actorOf(req), uuidParam(wh), f.q, f.limit);
+    return this.s.sales.articles(actorOf(req), uuidParam(wh), parse(SalesArticleQuery, q));
   }
 
   /** Orders of the warehouse. */
@@ -131,5 +140,95 @@ export class SalesController {
   @HttpCode(200)
   cancel(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string) {
     return this.s.sales.cancel(actorOf(req), uuidParam(wh), uuidParam(id));
+  }
+
+  // ------------------------------------------------------------ vehicle identification (ADR-0041)
+
+  /** Identify a vehicle by Portuguese plate or VIN (recorded in the search history). */
+  @Post('vehicles/identify')
+  @HttpCode(200)
+  identify(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.vehicles.identify(actorOf(req), parse(IdentifyVehicleInput, body));
+  }
+
+  /** Save a vehicle typed in by hand. */
+  @Post('vehicles')
+  createVehicle(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.vehicles.create(actorOf(req), parse(VehicleInput, body));
+  }
+
+  /** One saved vehicle. */
+  @Get('vehicles/:id')
+  vehicle(@Req() req: AppRequest, @Param('id') id: string) {
+    return this.s.vehicles.vehicle(actorOf(req), uuidParam(id));
+  }
+
+  /** Correct a saved vehicle. */
+  @Put('vehicles/:id')
+  updateVehicle(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.vehicles.update(actorOf(req), uuidParam(id), parse(VehicleInput, body));
+  }
+
+  /** Identification history: user, customer, query, result. */
+  @Get('vehicle-searches')
+  vehicleSearches(@Req() req: AppRequest, @Query() q: unknown) {
+    return this.s.vehicles.searches(actorOf(req), parse(VehicleSearchQuery, q));
+  }
+
+  // ------------------------------------------------------------ cores / cascos (ADR-0041)
+
+  /** Company core options. */
+  @Get('settings')
+  settings(@Req() req: AppRequest) {
+    return this.s.cores.settings(actorOf(req));
+  }
+
+  /** Change the core options (administrators; affects future deposits only). */
+  @Put('settings')
+  updateSettings(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.cores.updateSettings(actorOf(req), parse(SalesSettingsInput, body));
+  }
+
+  /** Articles with a core value. */
+  @Get('core-values')
+  coreValues(@Req() req: AppRequest) {
+    return this.s.cores.values(actorOf(req));
+  }
+
+  /** Set or remove an article's core value (administrators). */
+  @Put('core-values/:skuId')
+  setCoreValue(@Req() req: AppRequest, @Param('skuId') skuId: string, @Body() body: unknown) {
+    return this.s.cores.setValue(actorOf(req), uuidParam(skuId), parse(CoreValueInput, body));
+  }
+
+  /** Core deposits of the warehouse (default: still open). */
+  @Get('w/:wh/cores')
+  cores(@Req() req: AppRequest, @Param('wh') wh: string, @Query() q: unknown) {
+    return this.s.cores.deposits(actorOf(req), uuidParam(wh), parse(CoreDepositQuery, q));
+  }
+
+  /** Record cores handed back for a deposit. */
+  @Post('w/:wh/cores/:id/returns')
+  addCoreReturn(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.cores.addReturn(actorOf(req), uuidParam(wh), uuidParam(id), parse(CoreReturnInput, body));
+  }
+
+  /** Send returned cores to a supplier. */
+  @Post('w/:wh/core-returns/:id/supplier')
+  sendCoreToSupplier(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.cores.sendToSupplier(actorOf(req), uuidParam(wh), uuidParam(id), parse(CoreSupplierReturnInput, body));
+  }
+
+  /** Cores sent to suppliers. */
+  @Get('w/:wh/core-supplier-returns')
+  coreSupplierReturns(@Req() req: AppRequest, @Param('wh') wh: string) {
+    return this.s.cores.supplierReturns(actorOf(req), uuidParam(wh));
+  }
+
+  /** Record the supplier's credit for cores sent. */
+  @Post('w/:wh/core-supplier-returns/:id/credited')
+  @HttpCode(200)
+  coreSupplierCredited(@Req() req: AppRequest, @Param('wh') wh: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.cores.supplierCredited(actorOf(req), uuidParam(wh), uuidParam(id), parse(CoreSupplierCreditInput, body));
   }
 }

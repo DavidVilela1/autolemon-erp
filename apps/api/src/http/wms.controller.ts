@@ -14,6 +14,12 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
   AddEquivalenceInput,
+  AddSupersessionInput,
+  AttributeQuery,
+  CreateAttributeInput,
+  CrossReferenceQuery,
+  SetAttributeValuesInput,
+  UpdateAttributeInput,
   AdjustStockInput,
   ChangeStockStatusInput,
   CloseOutboundInput,
@@ -111,6 +117,49 @@ export class WmsCompanyController {
   @HttpCode(200)
   removeEquivalence(@Req() req: AppRequest, @Param('id') id: string, @Param('eq') eq: string) {
     return this.s.skus.removeEquivalence(actorOf(req), uuidParam(id), uuidParam(eq));
+  }
+
+  /** Declare an old (replaced or obsolete) reference that now leads to the article. */
+  @Post('skus/:id/supersessions')
+  addSupersession(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.parts.addSupersession(actorOf(req), uuidParam(id), parse(AddSupersessionInput, body));
+  }
+
+  /** Remove an old reference from the article. */
+  @Post('skus/:id/supersessions/:sid/remove')
+  @HttpCode(200)
+  removeSupersession(@Req() req: AppRequest, @Param('id') id: string, @Param('sid') sid: string) {
+    return this.s.parts.removeSupersession(actorOf(req), uuidParam(id), uuidParam(sid));
+  }
+
+  /** Set or clear the article's technical attribute values. */
+  @Put('skus/:id/attributes')
+  setAttributeValues(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.parts.setValues(actorOf(req), uuidParam(id), parse(SetAttributeValuesInput, body));
+  }
+
+  /** Everything a reference leads to: articles, replaced/obsolete references, OEM and aftermarket equivalents. */
+  @Get('cross-reference')
+  crossReference(@Req() req: AppRequest, @Query() q: unknown) {
+    return this.s.parts.crossReference(actorOf(req), parse(CrossReferenceQuery, q).ref);
+  }
+
+  /** Technical attribute definitions (with familyId: those that apply to that family). */
+  @Get('attributes')
+  attributes(@Req() req: AppRequest, @Query() q: unknown) {
+    return this.s.parts.attributes(actorOf(req), parse(AttributeQuery, q));
+  }
+
+  /** New technical attribute. */
+  @Post('attributes')
+  createAttribute(@Req() req: AppRequest, @Body() body: unknown) {
+    return this.s.parts.createAttribute(actorOf(req), parse(CreateAttributeInput, body));
+  }
+
+  /** Rename, change unit, (de)activate an attribute. */
+  @Put('attributes/:id')
+  updateAttribute(@Req() req: AppRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.s.parts.updateAttribute(actorOf(req), uuidParam(id), parse(UpdateAttributeInput, body));
   }
 
   /** Brands in use. */

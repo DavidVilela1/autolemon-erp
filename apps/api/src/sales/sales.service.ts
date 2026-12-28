@@ -23,6 +23,7 @@ import {
   type CustomerQuery,
   type CustomerVisitInput,
   type ReplaceSalesLinesInput,
+  type SalesArticleQuery,
   type SalesOrderQuery,
   StockArticleQuery,
   type UpdateCustomerInput,
@@ -43,11 +44,17 @@ type Line = z.infer<typeof CreateSalesOrderInput>['lines'][number];
 /** IVA in percent as stored on each line (23.00). */
 const VAT_PCT = (Number(VAT_RATE) * 100).toFixed(2);
 
-/** Net amount, IVA and total of one line, rounded to cents (aliases: `l` = sales_order_lines). */
+/**
+ * Net amount, core deposit (casco, ADR-0041), IVA and total of one line, rounded to cents
+ * (alias `l` = sales_order_lines). IVA is charged on goods plus deposit — to be confirmed with
+ * the company's accountant before any invoicing (docs/NEXT_TASKS.md).
+ */
 const NET = sql`round(l.qty * l.unit_price * (1 - l.discount_pct / 100), 2)`;
-const VAT = sql`round(${NET} * l.vat_pct / 100, 2)`;
-const TOTALS = sql`SELECT count(*)::int AS lines, coalesce(sum(${NET}), 0)::text AS net, coalesce(sum(${VAT}), 0)::text AS vat,
-  coalesce(sum(${NET} + ${VAT}), 0)::text AS total FROM sales_order_lines l WHERE l.order_id = o.id`;
+const CORE = sql`coalesce(round(l.qty * l.core_unit_value, 2), 0.00)`;
+const VAT = sql`round((${NET} + ${CORE}) * l.vat_pct / 100, 2)`;
+const TOTALS = sql`SELECT count(*)::int AS lines, coalesce(sum(${NET}), 0)::text AS net, coalesce(sum(${CORE}), 0)::text AS core,
+  coalesce(sum(${VAT}), 0)::text AS vat, coalesce(sum(${NET} + ${CORE} + ${VAT}), 0)::text AS total
+  FROM sales_order_lines l WHERE l.order_id = o.id`;
 
 /**
  * Users who may be a customer's salesperson: not disabled (an invited seller can be assigned
@@ -189,6 +196,14 @@ export class SalesService {
             FROM sales_orders o CROSS JOIN LATERAL (${TOTALS}) t
             WHERE o.customer_id = ${id} AND o.status = 'CONFIRMED' GROUP BY 1 ORDER BY 1 DESC`,
       ),
+      // Cores still to come back, and credit due for those that did (no credit note exists yet).
+      cores: await one<{ pendingQty: string; pendingValue: string; creditDue: string }>(
+        tx,
+        sql`SELECT coalesce(sum(qty - qty_returned) FILTER (WHERE status = 'OPEN'), 0)::text AS "pendingQty",
+              coalesce(sum(round((qty - qty_returned) * unit_value, 2)) FILTER (WHERE status = 'OPEN'), 0)::text AS "pendingValue",
+              coalesce(sum(credit_due), 0)::text AS "creditDue"
+            FROM core_deposits WHERE customer_id = ${id} AND status <> 'CANCELLED'`,
+      ),
     }));
     const { contact_enc, ...rest } = c;
     const contact = contact_enc
@@ -314,9 +329,9 @@ export class SalesService {
    * Articles for an order line: reference, brand, description, free stock here (from the WMS
    * stock screen query) and the sale price with and without IVA.
    */
-  async articles(actor: Actor, warehouseId: string, q: string, limit: number) {
+  async articles(actor: Actor, warehouseId: string, f: z.infer<typeof SalesArticleQuery>) {
     requirePermission(actor, 'sales.view');
-    const found = (await this.stock.articles(actor, warehouseId, StockArticleQuery.parse({ q, limit }))) as Array<{
+    const found = (await this.stock.articles(actor, warehouseId, { ...StockArticleQuery.parse({ limit: f.limit }), ...f })) as Array<{
       id: string;
       code: string;
       brand: string;
@@ -374,7 +389,7 @@ export class SalesService {
         sql`SELECT o.id, o.number, o.status, o.revision, o.note, o.created_at AS "createdAt", o.confirmed_at AS "confirmedAt",
               o.cancelled_at AS "cancelledAt", o.outbound_id AS "outboundId",
               json_build_object('id', c.id, 'number', c.number, 'name', c.name, 'taxId', c.tax_id) AS customer,
-              t.lines AS "lineCount", t.net, t.vat, t.total
+              t.lines AS "lineCount", t.net, t.core, t.vat, t.total
             FROM sales_orders o JOIN customers c ON c.id = o.customer_id CROSS JOIN LATERAL (${TOTALS}) t
             WHERE o.id = ${id} AND o.warehouse_id = ${warehouseId}`,
         'Encomenda',
@@ -383,7 +398,8 @@ export class SalesService {
         tx,
         sql`SELECT l.id, l.line_no AS "lineNo", l.sku_id AS "skuId", s.code, s.brand, s.description, l.qty::text AS qty,
               l.unit_price::text AS "unitPrice", l.discount_pct::text AS "discountPct", l.vat_pct::text AS "vatPct",
-              ${NET}::text AS net, ${VAT}::text AS vat, (${NET} + ${VAT})::text AS total
+              l.core_unit_value::text AS "coreUnitValue", ${NET}::text AS net, ${CORE}::text AS core, ${VAT}::text AS vat,
+              (${NET} + ${CORE} + ${VAT})::text AS total
             FROM sales_order_lines l JOIN skus s ON s.id = l.sku_id WHERE l.order_id = ${id} ORDER BY l.line_no`,
       );
       return { ...h, lines };
@@ -493,7 +509,20 @@ export class SalesService {
         sql`UPDATE sales_orders SET status = 'CONFIRMED', outbound_id = ${created.id}, confirmed_at = now()
             WHERE id = ${id} AND status = 'DRAFT' AND revision = ${o.revision} RETURNING id`,
       );
-      if (done) return;
+      if (done) {
+        // One core deposit per line sold with a core, with the company's core options of now:
+        // later changes of those options never touch this deposit (ADR-0041).
+        await tx.execute(
+          sql`INSERT INTO core_deposits (company_id, warehouse_id, order_id, line_no, customer_id, sku_id, qty, unit_value,
+                supplier_returns, partial_credit, status)
+              SELECT l.company_id, l.warehouse_id, l.order_id, l.line_no, o.customer_id, l.sku_id, l.qty, l.core_unit_value,
+                coalesce(st.core_supplier_returns, false), coalesce(st.core_partial_credit, false), 'OPEN'
+              FROM sales_order_lines l JOIN sales_orders o ON o.id = l.order_id LEFT JOIN sales_settings st ON st.company_id = l.company_id
+              WHERE l.order_id = ${id} AND l.core_unit_value IS NOT NULL
+              ON CONFLICT (order_id, line_no) DO NOTHING`,
+        );
+        return;
+      }
       // A concurrent confirm of the same revision already recorded the same request: fine.
       const now = await one<{ status: string; outbound_id: string | null }>(
         tx,
@@ -518,13 +547,20 @@ export class SalesService {
       ),
     );
     if (o.status === 'CANCELLED') throw new Conflict('A encomenda já está anulada', 'INVALID_STATE');
+    const returned = await this.database.tenantTx(scope, (tx) =>
+      row(tx, sql`SELECT 1 FROM core_deposits WHERE order_id = ${id} AND qty_returned > 0 LIMIT 1`),
+    );
+    if (returned) throw new Conflict('Já foram devolvidos cascos desta encomenda: não pode ser anulada', 'CORES_RETURNED');
     // A request the warehouse already cancelled needs no second cancel; a dispatched one refuses.
     if (o.outbound_id && (await this.outbound.get(actor, warehouseId, o.outbound_id)).status !== 'CANCELLED') {
       await this.outbound.cancel(actor, warehouseId, o.outbound_id, `so-x-${id}`);
     }
-    await this.database.tenantTx(scope, (tx) =>
-      tx.execute(sql`UPDATE sales_orders SET status = 'CANCELLED', cancelled_at = now() WHERE id = ${id} AND status <> 'CANCELLED'`),
-    );
+    await this.database.tenantTx(scope, async (tx) => {
+      await tx.execute(sql`UPDATE sales_orders SET status = 'CANCELLED', cancelled_at = now() WHERE id = ${id} AND status <> 'CANCELLED'`);
+      await tx.execute(
+        sql`UPDATE core_deposits SET status = 'CANCELLED', closed_at = now() WHERE order_id = ${id} AND status = 'OPEN' AND qty_returned = 0`,
+      );
+    });
     return { id, status: 'CANCELLED' };
   }
 
@@ -552,7 +588,21 @@ export class SalesService {
     );
     if (!c) throw new NotFound('Cliente');
     if (!c.active) throw new Conflict('Cliente desativado', 'CUSTOMER_INACTIVE');
-    const prices = await this.skus.salePrices(actor, [...new Set(lines.map((l) => l.skuId))]);
+    const ids = [...new Set(lines.map((l) => l.skuId))];
+    const prices = await this.skus.salePrices(actor, ids);
+    const cores = new Map(
+      (
+        await this.database.tenantTx(scope, (tx) =>
+          rows<{ skuId: string; value: string }>(
+            tx,
+            sql`SELECT sku_id AS "skuId", value::text FROM core_values WHERE sku_id IN (${sql.join(
+              ids.map((x) => sql`${x}::uuid`),
+              sql`, `,
+            )})`,
+          ),
+        )
+      ).map((c) => [c.skuId, c.value]),
+    );
     const missing = lines.filter((l) => !prices.has(l.skuId));
     if (missing.length) throw new NotFound('Artigo');
     const unpriced = lines.filter((l) => l.unitPrice === undefined && prices.get(l.skuId) === null);
@@ -567,6 +617,7 @@ export class SalesService {
       qty: l.qty,
       unitPrice: l.unitPrice ?? prices.get(l.skuId)!,
       discountPct: l.discountPct ?? c.discount,
+      coreUnitValue: cores.get(l.skuId) ?? null,
     }));
   }
 
@@ -575,13 +626,14 @@ export class SalesService {
     companyId: string,
     warehouseId: string,
     orderId: string,
-    lines: Array<{ skuId: string; qty: string; unitPrice: string; discountPct: string }>,
+    lines: Array<{ skuId: string; qty: string; unitPrice: string; discountPct: string; coreUnitValue: string | null }>,
   ) {
     for (const [i, l] of lines.entries()) {
       await tx.execute(
-        sql`INSERT INTO sales_order_lines (company_id, warehouse_id, order_id, line_no, sku_id, qty, unit_price, discount_pct, vat_pct)
+        sql`INSERT INTO sales_order_lines (company_id, warehouse_id, order_id, line_no, sku_id, qty, unit_price, discount_pct, vat_pct,
+              core_unit_value)
             VALUES (${companyId}, ${warehouseId}, ${orderId}, ${i + 1}, ${l.skuId}, ${l.qty}::numeric, ${l.unitPrice}::numeric,
-              ${l.discountPct}::numeric, ${VAT_PCT}::numeric)`,
+              ${l.discountPct}::numeric, ${VAT_PCT}::numeric, ${l.coreUnitValue}::numeric)`,
       );
     }
   }

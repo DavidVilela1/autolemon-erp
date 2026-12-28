@@ -35,7 +35,8 @@ Owning module: repository. A continuation developer should be able to start from
   production-ready, independently verified and approved. The gate lives in
   `docs/WMS_RELEASE_STATUS.json`; after changing it run `pnpm gate:render`. `pnpm gate:check`
   refuses any state the evidence does not support (ADR-0021). Governing instructions: the
-  product owner's _Reusable Continuation Prompt v0.6_ and _WMS Production Readiness Gate v0.6_.
+  product owner's _Reusable Continuation Prompt v0.7_ and _Production Readiness Gate v0.7_
+  (`docs/governance/`; v0.6 was "WMS first").
 - New security-relevant audit actions: add them to a rule or an overview group in
   `platform/monitoring/security-monitor.ts` with a test (ADR-0026).
 - Security-relevant changes update `docs/security/asvs/assessment.json` and `pnpm asvs:render`
@@ -68,10 +69,15 @@ TSDoc presence (last run: see `docs/PROJECT_STATE.md` §4); comment quality need
 
 **Owner decision (2026-12-02):** WMS code-complete; development of other modules may proceed;
 environment verification and independent review deferred until the full system is usable; no
-production release until the gate passes. (Reusable Continuation Prompt v0.6 still says no other
-module may start — the owner was advised to update it.)
+production release until the gate passes. The v0.7 prompt and gate (`docs/governance/`, ADR-0040)
+encode this: work on authorized modules, WMS-only mode kept, no invoicing until its plan is
+approved, no production release until the gate passes for every enabled module.
 
-Current work: the owner's WMS article/stock-screen changes, in releases — R1 article model
+Current work (v0.6.25–v0.6.29): ERP home, then the **Sales** module without invoicing —
+customers, price tables, internal orders, and in v0.6.29 the parts search (vehicles, cross-
+references, attributes, cores; ADR-0041). Open owner decisions are in `docs/NEXT_TASKS.md`.
+
+Earlier work: the owner's WMS article/stock-screen changes, in releases — R1 article model
 (v0.6.17, done, ADR-0034), R2 prices and receiving (v0.6.18, done, ADR-0035), R3 merged stock screen and product window (v0.6.19, done, ADR-0036),
 R4 styling to the owner's SVG template (v0.6.20, done). Details in `docs/PROJECT_STATE.md` §7. After that, the
 gate items in `docs/WMS_RELEASE_GATE.md` and the infrastructure block (T-03, T-05…T-07, T-13),

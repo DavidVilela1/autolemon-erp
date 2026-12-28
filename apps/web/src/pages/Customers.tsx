@@ -42,6 +42,7 @@ interface CustomerDetail {
   lastPayment: null;
   spentThisYear: string;
   spentByYear: Array<{ year: number; total: string; orders: number }>;
+  cores: { pendingQty: string; pendingValue: string; creditDue: string };
 }
 interface PriceTable {
   id: string;
@@ -421,6 +422,11 @@ function CustomerCard({ c, manage, onEdit, reload }: { c: CustomerDetail; manage
               ],
               ['Último pagamento', 'Sem pagamentos registados (chegam com a faturação)'],
               ['Gasto este ano', fmtMoney(c.spentThisYear)],
+              [
+                'Cascos por devolver',
+                Number(c.cores.pendingQty) > 0 ? `${fmtQty(c.cores.pendingQty)} · ${fmtMoney(c.cores.pendingValue)} de caução` : 'Nenhum',
+              ],
+              ['Crédito de cascos por emitir', fmtMoney(c.cores.creditDue)],
             ]}
           />
           <Table

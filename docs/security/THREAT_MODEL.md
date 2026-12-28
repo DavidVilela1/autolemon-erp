@@ -174,3 +174,22 @@ flowchart LR
   visit notes are free text in clear (users told not to record sensitive data); price tables are
   admin-only writes; a salesperson must be an active seller of the same company (service check +
   composite FK); customer totals are aggregated across warehouses (numbers and dates only).
+
+## v0.6.29 changes (ADR-0041)
+
+- **Vehicle identification**: new personal data — plates and VINs (clear: they are the search
+  key) and a search history tying user, customer and vehicle. Company RLS; `sales.view` to read,
+  `sales.manage` to add or correct a vehicle. Only the user who made a NOT_FOUND search can mark
+  it ADDED. No external call is made (no provider connected); the provider interface catches
+  failures so a down or slow provider cannot block the counter, and nothing it returns is
+  trusted beyond the vehicle fields (stored as data, rendered as text). Open: retention period
+  for `vehicle_searches` (owner/DPO), privacy notice.
+- **Cross-references and attributes**: article-master writes stay with `wms.sku.manage`; the
+  attribute filter is parsed by a strict schema (UUID + decimal or bounded text, at most five)
+  and bound as SQL parameters.
+- **Cores**: credit amounts are computed by the server (ACCEPTED = full, REJECTED = 0, PARTIAL
+  strictly between), with database checks (`credit_due` ≤ qty × value, returns ≤ sold). Deposit
+  rows are locked while a return is recorded. Option changes are admin-only and audited
+  (`sales.settings.update`); each deposit keeps the options it was sold under, so a later change
+  cannot alter cores in progress (tested). `core_returns` is insert-only for the runtime role.
+- **Integrations**: listed only; no credentials, no outbound connection, activation disabled.

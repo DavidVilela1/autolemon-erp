@@ -1,4 +1,4 @@
-# Manual do operador e do administrador — AutoLemon WMS v0.6.27
+# Manual do operador e do administrador — AutoLemon WMS v0.6.29
 
 Módulo responsável: WMS / formação. Público: operadores de armazém, chefes de armazém e
 administradores da empresa. Este manual descreve o que a aplicação faz **hoje**; não substitui a
@@ -94,6 +94,42 @@ chefe de armazém.
   orçamento ou nota de encomenda — em Portugal esses documentos têm de sair de um programa
   certificado, tal como as faturas. A faturação será um módulo próprio.
 - Confirmar e anular também pedem a permissão de gerir saídas do armazém.
+- **Identificação** (veículo do cliente): escolha o cliente (opcional) → escreva a **matrícula**
+  (AA-00-00, 00-00-AA, 00-AA-00 ou AA-00-AA, com ou sem traços) ou o **VIN** (17 caracteres) →
+  _Identificar_. Se o veículo já estiver registado, aparecem marca, modelo, versão, ano, motor,
+  combustível e VIN. Se não, preencha a ficha uma vez (a marca e o ano vêm do VIN quando
+  possível; o ano do VIN é só indicativo) → _Guardar veículo_: a próxima pesquisa encontra-o.
+  Cada pesquisa fica no histórico com a data, quem pesquisou, o cliente e o resultado. Ainda não
+  há ligação a uma base de dados nacional de matrículas (o IMT não tem consulta aberta) nem ao
+  TecDoc: ver _Definições_.
+- **Pesquisa de peças**: escreva uma referência — de origem (OEM), de outra marca ou antiga — e
+  carregue em _Pesquisar_. Aparecem as referências substituídas ou obsoletas (com o artigo que
+  as substitui), todos os equivalentes (origem primeiro) e os artigos do catálogo com o stock
+  disponível no armazém ativo e o preço com IVA. Para filtrar por medidas, escolha a **família**
+  e preencha os mínimos/máximos (ex.: altura, largura, amperagem) ou o valor de texto.
+- **Cascos**: um artigo com casco (valor definido pelo Administrador, em _Cascos_ → _Valores de
+  casco por artigo_) cobra a caução na encomenda (linha _Casco_ e total _Cascos (caução)_; o IVA
+  incide sobre artigo + caução). Ao confirmar a encomenda abre-se o casco «por devolver». Quando
+  o cliente o devolve: _Cascos_ → _Abrir_ → quantidade e resultado da inspeção → _Registar
+  devolução_. O crédito fica «por emitir» (a nota de crédito chega com a faturação) e aparece na
+  ficha do cliente com os cascos ainda por devolver. Uma encomenda com cascos já devolvidos não
+  pode ser anulada.
+- **Definições** (só Administradores) — como a empresa trata os cascos:
+  - _Opção 1_ (sempre ativa, por omissão): caução na venda, crédito total por cada casco
+    aceite.
+  - _Opção 2_: devolver os cascos aceites ao fornecedor/reconstrutor e registar o crédito que
+    ele dá (_Cascos_ → _Abrir_ → _Enviar_; depois _Registar crédito_ em _Cascos enviados a
+    fornecedores_).
+  - _Opção 3_: na inspeção, rejeitar o casco (sem crédito) ou dar crédito parcial.
+  - **Como mudar:** marque ou desmarque a opção e carregue em _Guardar definições_. Vale de
+    imediato para as encomendas confirmadas **a partir daí**; os cascos já em curso continuam
+    com as opções com que foram vendidos (cada casco mostra-as ao abri-lo).
+  - _Integrações de dados_: TecDoc e identificação por matrícula estão preparados mas sem
+    conector nesta versão (botão _Ativar_ desligado).
+- **Artigos** (Armazém): na edição do artigo, as equivalências têm o tipo _Origem (OEM)_ ou
+  _Aftermarket_; _Referências antigas_ liga referências substituídas ou obsoletas a este artigo;
+  _Atributos técnicos_ guarda as medidas (criadas no painel _Atributos técnicos_ da página,
+  por família ou para todas).
 
 ## 6. Administração (só Administradores)
 

@@ -1,4 +1,4 @@
-# AutoLemon ERP — v0.6.27 (WMS)
+# AutoLemon ERP — v0.6.29 (WMS)
 
 Secure TypeScript ERP foundation with a **fully autonomous Warehouse Management System** for
 automotive-parts shops and distributors in Portugal (UI in pt-PT). Modular monolith: NestJS 12 +
@@ -26,6 +26,11 @@ Fastify API, React 19 SPA, PostgreSQL.
   last purchase and yearly spend); price tables (administrators); **internal** sales orders that
   price lines from the article and the customer's table and reserve stock by creating a WMS
   outbound request. No invoicing and no documents to hand to customers.
+- **Parts search (ADR-0041):** vehicle identification by Portuguese plate or VIN with a search
+  history (offline VIN decode; no plate-data provider or TecDoc connected yet), cross-references
+  (OEM and aftermarket equivalents, replaced and obsolete references), technical-attribute
+  filters, and cores (cascos): deposit on sale, returns with inspection, credit due, supplier
+  credits, with three company options.
 - **WMS:** warehouse topology (zones → aisles → racks → shelves → bins, direct locations,
   staging/inspection/quarantine/dispatch) and movable boxes; unlimited stock positions per SKU;
   append-only ledger; reservations; receiving (expected/unplanned, partial, shortages, damage);
@@ -41,8 +46,8 @@ Fastify API, React 19 SPA, PostgreSQL.
 
 ## Quick start
 
-Release archive: `AutoLemon-ERP-v0.6.27-WMS.zip` (root folder `autolemon-erp/`, SHA-256 in
-`AutoLemon-ERP-v0.6.27-WMS.zip.sha256`).
+Release archive: `AutoLemon-ERP-v0.6.29-WMS.zip` (root folder `autolemon-erp/`, SHA-256 in
+`AutoLemon-ERP-v0.6.29-WMS.zip.sha256`).
 
 Prerequisites: Node.js ≥ 22.12 (Node 26 LTS recommended; verified on 22.23.4), pnpm **12.18.0**,
 Docker (Engine/Desktop) for PostgreSQL 18. Full commands for macOS/Linux and Windows PowerShell:

@@ -14,9 +14,29 @@ interface Equivalence {
   id: string;
   brand: string;
   reference: string;
+  kind: 'OEM' | 'AFTERMARKET';
   skuId: string | null;
   description: string | null;
 }
+/** Old reference that now leads to the article (ADR-0041). */
+interface Supersession {
+  id: string;
+  brand: string;
+  reference: string;
+  kind: 'SUPERSEDED' | 'OBSOLETE';
+  note: string | null;
+}
+/** Technical attribute applicable to the article, with its value. */
+interface AttributeValue {
+  id: string;
+  name: string;
+  unit: string | null;
+  dataType: 'NUMBER' | 'TEXT';
+  source: string;
+  numValue: string | null;
+  textValue: string | null;
+}
+type ArticleDetail = SkuRow & { equivalences: Equivalence[]; supersessions: Supersession[]; attributes: AttributeValue[] };
 
 /** Database decimal for an input field without trailing zeros ('2.000' → '2', '1.250' → '1.25'). */
 const plain = (v: string | null | undefined) => (v ? String(Number(v)) : '');
@@ -185,6 +205,7 @@ export function SkusPage() {
           </Panel>
           <div className="grid gap-4">
             <FamiliesPanel families={fams} onChanged={reloadAll} />
+            {manage && <AttributesPanel familyOptions={familyOptions} />}
             <Panel title="Importar CSV">
               <p className="mb-2 text-sm text-ink-soft">
                 Colunas: code, brand, description (obrigatórias), base_uom, ref2, tecdoc_ref, weight_kg, barcode. Máx. 1 MB / 2000 linhas.
@@ -238,9 +259,9 @@ function ArticleEditor({
 }) {
   const { activeWh, session } = useSession();
   const admin = session?.user.role === 'ADMIN';
-  const art = useLoad(() => api<SkuRow & { equivalences: Equivalence[] }>('GET', `/api/wms/skus/${id}`), [id]);
+  const art = useLoad(() => api<ArticleDetail>('GET', `/api/wms/skus/${id}`), [id]);
   const [f, setF] = useState<typeof EMPTY>();
-  const [eq, setEq] = useState({ brand: '', reference: '' });
+  const [eq, setEq] = useState({ brand: '', reference: '', kind: 'AFTERMARKET' });
   const a = useAction();
   const d = art.data;
   const v =
@@ -330,13 +351,14 @@ function ArticleEditor({
             <div>
               <h3 className="mb-1 text-sm font-semibold">Equivalências</h3>
               <p className="mb-2 text-xs text-ink-soft">
-                Referências de outras marcas, em stock ou não. Equivalente de equivalente também é equivalente.
+                Referências de origem (OEM) e de outras marcas, em stock ou não. Equivalente de equivalente também é equivalente.
               </p>
               <Table<Equivalence>
                 rows={d?.equivalences ?? []}
                 rowKey={(r) => r.id}
                 empty="Sem equivalências."
                 cols={[
+                  { h: 'Tipo', c: (r) => (r.kind === 'OEM' ? 'Origem (OEM)' : 'Aftermarket') },
                   { h: 'Marca', c: (r) => r.brand },
                   { h: 'Referência', c: (r) => <span className="font-mono">{r.reference}</span> },
                   { h: 'Artigo', c: (r) => r.description ?? 'Não existe em stock' },
@@ -359,15 +381,24 @@ function ArticleEditor({
                 ]}
               />
               <Form
-                className="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2"
+                className="mt-2 grid grid-cols-3 items-end gap-2"
                 onSubmit={() =>
                   void a.run(async () => {
                     await api('POST', `/api/wms/skus/${id}/equivalences`, eq);
-                    setEq({ brand: '', reference: '' });
+                    setEq({ brand: '', reference: '', kind: 'AFTERMARKET' });
                     done();
                   }, 'Equivalência adicionada.')
                 }
               >
+                <Select
+                  label="Tipo"
+                  value={eq.kind}
+                  onChange={(x) => setEq({ ...eq, kind: x })}
+                  options={[
+                    { value: 'AFTERMARKET', label: 'Aftermarket' },
+                    { value: 'OEM', label: 'Origem (OEM)' },
+                  ]}
+                />
                 <Field label="Marca equivalente" value={eq.brand} onChange={(x) => setEq({ ...eq, brand: x })} required maxLength={80} />
                 <Field
                   label="Referência equivalente"
@@ -376,10 +407,14 @@ function ArticleEditor({
                   required
                   maxLength={40}
                 />
-                <Button type="submit" disabled={a.busy}>
-                  Adicionar
-                </Button>
+                <div className="col-span-3">
+                  <Button type="submit" disabled={a.busy}>
+                    Adicionar
+                  </Button>
+                </div>
               </Form>
+              {d && <OldReferences key={`o${id}`} id={id} rows={d.supersessions} onChanged={done} />}
+              {d && <AttributeValues key={`a${id}`} id={id} rows={d.attributes} onChanged={done} />}
             </div>
           </div>
         )}
@@ -387,6 +422,211 @@ function ArticleEditor({
         {a.message && <Notice kind="ok">{a.message}</Notice>}
       </Panel>
     </section>
+  );
+}
+
+/** Old references (replaced or obsolete) that lead to this article. */
+function OldReferences({ id, rows, onChanged }: { id: string; rows: Supersession[]; onChanged: () => void }) {
+  const [v, setV] = useState({ brand: '', reference: '', kind: 'SUPERSEDED' });
+  const a = useAction();
+  return (
+    <div className="mt-5">
+      <h3 className="mb-1 text-sm font-semibold">Referências antigas</h3>
+      <p className="mb-2 text-xs text-ink-soft">
+        Referências substituídas por este artigo ou descontinuadas (obsoletas) com este artigo como alternativa. Quem pesquisar a referência
+        antiga chega aqui.
+      </p>
+      <Table<Supersession>
+        rows={rows}
+        rowKey={(r) => r.id}
+        empty="Sem referências antigas."
+        cols={[
+          { h: 'Situação', c: (r) => (r.kind === 'SUPERSEDED' ? 'Substituída' : 'Obsoleta') },
+          { h: 'Marca', c: (r) => r.brand },
+          { h: 'Referência', c: (r) => <span className="font-mono">{r.reference}</span> },
+          {
+            h: 'Ações',
+            c: (r) => (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  void a.run(
+                    async () => (await api('POST', `/api/wms/skus/${id}/supersessions/${r.id}/remove`), onChanged()),
+                    'Referência antiga removida.',
+                  )
+                }
+              >
+                Remover
+              </Button>
+            ),
+          },
+        ]}
+      />
+      <Form
+        className="mt-2 grid grid-cols-3 items-end gap-2"
+        onSubmit={() =>
+          void a.run(async () => {
+            await api('POST', `/api/wms/skus/${id}/supersessions`, v);
+            setV({ brand: '', reference: '', kind: 'SUPERSEDED' });
+            onChanged();
+          }, 'Referência antiga guardada.')
+        }
+      >
+        <Select
+          label="Situação"
+          value={v.kind}
+          onChange={(x) => setV({ ...v, kind: x })}
+          options={[
+            { value: 'SUPERSEDED', label: 'Substituída' },
+            { value: 'OBSOLETE', label: 'Obsoleta' },
+          ]}
+        />
+        <Field label="Marca antiga" value={v.brand} onChange={(x) => setV({ ...v, brand: x })} required maxLength={80} />
+        <Field label="Referência antiga" value={v.reference} onChange={(x) => setV({ ...v, reference: x })} required maxLength={40} />
+        <div className="col-span-3">
+          <Button type="submit" disabled={a.busy}>
+            Registar referência
+          </Button>
+        </div>
+      </Form>
+      <ErrorNotice error={a.error} />
+      {a.message && <Notice kind="ok">{a.message}</Notice>}
+    </div>
+  );
+}
+
+/** Technical attribute values of the article (those of its family, parent family and global ones). */
+function AttributeValues({ id, rows, onChanged }: { id: string; rows: AttributeValue[]; onChanged: () => void }) {
+  const initial = Object.fromEntries(
+    rows.map((r) => [r.id, r.numValue !== null ? plain(r.numValue).replace('.', ',') : (r.textValue ?? '')]),
+  );
+  const [v, setV] = useState<Record<string, string>>();
+  const a = useAction();
+  const cur = v ?? initial;
+  return (
+    <div className="mt-5">
+      <h3 className="mb-1 text-sm font-semibold">Atributos técnicos</h3>
+      {rows.length === 0 ? (
+        <p className="text-xs text-ink-soft">Sem atributos para a família deste artigo. Crie-os no painel «Atributos técnicos».</p>
+      ) : (
+        <Form
+          className="grid grid-cols-2 items-end gap-2"
+          onSubmit={() =>
+            void a.run(async () => {
+              await api('PUT', `/api/wms/skus/${id}/attributes`, {
+                values: rows.map((r) => ({ attributeId: r.id, value: cur[r.id]?.trim() || null })),
+              });
+              setV(undefined);
+              onChanged();
+            }, 'Atributos guardados.')
+          }
+        >
+          {rows.map((r) => (
+            <Field
+              key={r.id}
+              label={`${r.name}${r.unit ? ` (${r.unit})` : ''}`}
+              value={cur[r.id] ?? ''}
+              onChange={(x) => setV({ ...cur, [r.id]: x })}
+              inputMode={r.dataType === 'NUMBER' ? 'decimal' : 'text'}
+              maxLength={80}
+            />
+          ))}
+          <div className="col-span-2">
+            <Button type="submit" disabled={a.busy}>
+              Atualizar atributos
+            </Button>
+          </div>
+        </Form>
+      )}
+      <ErrorNotice error={a.error} />
+      {a.message && <Notice kind="ok">{a.message}</Notice>}
+    </div>
+  );
+}
+
+/** Technical attribute definitions: name, unit, number or text, for one family or all articles. */
+function AttributesPanel({ familyOptions }: { familyOptions: Array<{ value: string; label: string }> }) {
+  const list = useLoad(
+    () =>
+      api<Array<{ id: string; name: string; unit: string | null; dataType: string; familyName: string | null; active: boolean }>>(
+        'GET',
+        '/api/wms/attributes?includeInactive=true',
+      ),
+    [],
+  );
+  const [v, setV] = useState({ name: '', unit: '', dataType: 'NUMBER', familyId: '' });
+  const a = useAction();
+  return (
+    <Panel title="Atributos técnicos">
+      <p className="mb-2 text-sm text-ink-soft">
+        Medidas e características para filtrar a pesquisa (altura, largura, amperagem…). Um atributo de uma família vale também para as suas
+        subfamílias.
+      </p>
+      <Table
+        rows={list.data ?? []}
+        rowKey={(r) => r.id}
+        empty="Sem atributos."
+        cols={[
+          { h: 'Atributo', c: (r) => `${r.name}${r.unit ? ` (${r.unit})` : ''}` },
+          { h: 'Tipo', c: (r) => (r.dataType === 'NUMBER' ? 'Número' : 'Texto') },
+          { h: 'Família', c: (r) => r.familyName ?? 'Todas' },
+          {
+            h: 'Estado',
+            c: (r) => (
+              <Button
+                small
+                variant="secondary"
+                onClick={() =>
+                  void a.run(async () => (await api('PUT', `/api/wms/attributes/${r.id}`, { active: !r.active }), list.reload()))
+                }
+              >
+                {r.active ? 'Desativar' : 'Ativar'}
+              </Button>
+            ),
+          },
+        ]}
+      />
+      <Form
+        className="mt-2 grid grid-cols-2 items-end gap-2"
+        onSubmit={() =>
+          void a.run(async () => {
+            await api('POST', '/api/wms/attributes', {
+              name: v.name,
+              dataType: v.dataType,
+              ...(v.unit.trim() ? { unit: v.unit } : {}),
+              ...(v.familyId ? { familyId: v.familyId } : {}),
+            });
+            setV({ name: '', unit: '', dataType: 'NUMBER', familyId: '' });
+            list.reload();
+          }, 'Atributo criado.')
+        }
+      >
+        <Field label="Nome do atributo" value={v.name} onChange={(x) => setV({ ...v, name: x })} required maxLength={60} />
+        <Field label="Unidade" value={v.unit} onChange={(x) => setV({ ...v, unit: x })} maxLength={12} placeholder="mm, A, Ah, V…" />
+        <Select
+          label="Tipo de valor"
+          value={v.dataType}
+          onChange={(x) => setV({ ...v, dataType: x })}
+          options={[
+            { value: 'NUMBER', label: 'Número' },
+            { value: 'TEXT', label: 'Texto' },
+          ]}
+        />
+        <Select
+          label="Família do atributo"
+          value={v.familyId}
+          onChange={(x) => setV({ ...v, familyId: x })}
+          options={[{ value: '', label: 'Todas as famílias' }, ...familyOptions]}
+        />
+        <div className="col-span-2">
+          <Button type="submit" disabled={a.busy}>
+            Criar atributo
+          </Button>
+        </div>
+      </Form>
+      <ErrorNotice error={list.error ?? a.error} />
+      {a.message && <Notice kind="ok">{a.message}</Notice>}
+    </Panel>
   );
 }
 

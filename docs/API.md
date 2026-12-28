@@ -1,4 +1,4 @@
-# API — AutoLemon ERP v0.6.27
+# API — AutoLemon ERP v0.6.29
 
 Owning module: platform/http. The machine-readable spec is **generated from the code**:
 `docs/api/openapi.json` (OpenAPI 3.1, 89 operations). Regenerate with
@@ -153,7 +153,7 @@ series[]`), `system.database` (`pingMs, version, sizeMb, connections, cacheHitPc
   `system.users` (`active, admins, invited, disabled, withoutMfa, sessions`), `system.security`
   (24 h: `loginSuccess, loginFailure, accessDenied, openAlerts, auditChain, outbox`).
 
-## Sales (v0.6.26–v0.6.27, ADR-0038, ADR-0039) — module `sales`, no invoicing
+## Sales (v0.6.26–v0.6.29, ADR-0038, ADR-0039, ADR-0041) — module `sales`, no invoicing
 
 Routes exist only with `ENABLED_MODULES` containing `sales` (default `wms,sales`). No
 Idempotency-Key header: confirm/cancel derive their WMS keys from the order.
@@ -194,3 +194,52 @@ lines[qtyRequested, qtyAllocated, qtyPicked, qtyDispatched, qtyShort] }`.
   `{ outboundId, outboundNumber, lines[{ allocated, missing }] }`. Needs `wms.outbound.manage`
   (`403` otherwise). `POST …/orders/{id}/cancel` → also cancels the WMS request (`409` once
   picked).
+
+## Parts search, vehicles and cores (v0.6.29, ADR-0041)
+
+WMS article master (`wms.view` to read, `wms.sku.manage` to write):
+
+- `POST /api/wms/skus/{id}/equivalences` now takes `kind: OEM|AFTERMARKET` (default
+  AFTERMARKET); `GET /api/wms/skus/{id}` returns `equivalences[].kind`, `supersessions[{ id,
+brand, reference, kind, note }]` and `attributes[{ id, name, unit, dataType, source, numValue,
+textValue }]`.
+- `POST /api/wms/skus/{id}/supersessions` `{ brand, reference, kind: SUPERSEDED|OBSOLETE, note?
+}` (`409` duplicate or the article's own reference); `POST …/supersessions/{sid}/remove`.
+- `GET /api/wms/cross-reference?ref=` → `{ ref, articles[], supersessions[{ oldBrand,
+oldReference, kind, note, current, via[] }], replaces[], equivalents[{ brand, reference, kind,
+skuId, description }] }` (OEM first).
+- `GET /api/wms/attributes?familyId=&includeInactive=`; `POST /api/wms/attributes` `{ name, unit?,
+dataType: NUMBER|TEXT, familyId? }`; `PUT /api/wms/attributes/{id}` `{ name?, unit?, active? }`;
+  `PUT /api/wms/skus/{id}/attributes` `{ values[{ attributeId, value | null }] }` (`404` when the
+  attribute does not apply to the article's family; `400` for a non-number).
+- Article searches (`/api/wms/skus`, `/api/wms/w/{wh}/stock/articles`,
+  `/api/sales/w/{wh}/articles`) accept up to five repeated `attr` filters: `<attributeId>:<min>:<max>`
+  (bounds optional, decimal comma allowed) or `<attributeId>=<text>`; `q` also matches replaced
+  references. `/api/sales/w/{wh}/articles` now needs `q`, `familyId` or `attr`.
+
+Sales (`sales.view` to read, `sales.manage` to write unless noted):
+
+- `POST /api/sales/vehicles/identify` `{ query (plate or VIN), customerId? }` → `{ searchId,
+queryType, query, outcome FOUND|NOT_FOUND, vehicle, decoded { wmi, make, modelYear,
+checkDigitOk }, provider, providerError }`; every call is recorded. `400` when the text is
+  neither a Portuguese plate nor a VIN.
+- `POST /api/sales/vehicles` `{ plate?, vin?, make, model?, version?, year?, engineCode?,
+engineCc?, powerKw?, fuel?, searchId? }` (one of plate/VIN required; `409` duplicate);
+  `GET|PUT /api/sales/vehicles/{id}`.
+- `GET /api/sales/vehicle-searches?customerId=&limit=` → `[{ createdAt, userName, customerNumber,
+customerName, queryType, query, outcome, make, model, year, plate, vin }]`.
+- `GET /api/sales/settings` → `{ coreSupplierReturns, corePartialCredit, updatedAt, updatedBy }`;
+  `PUT` (administrators; audited) — applies to deposits opened afterwards.
+- `GET /api/sales/core-values`; `PUT /api/sales/core-values/{skuId}` `{ value | null }`
+  (administrators).
+- Orders: lines carry `coreUnitValue` and `core`; totals `net, core, vat, total` (IVA on net +
+  core). Confirm opens the core deposits; cancel cancels them (`409 CORES_RETURNED` once any came
+  back).
+- `GET /api/sales/w/{wh}/cores?status=OPEN|CLOSED|CANCELLED|ALL&customerId=` → deposits with
+  `returns[]`; `POST …/cores/{id}/returns` `{ qty, result: ACCEPTED|PARTIAL|REJECTED, credit?
+(PARTIAL only), note? }` (`409 CORE_POLICY` when the deposit was sold without option 3).
+- `POST /api/sales/w/{wh}/core-returns/{id}/supplier` `{ supplierId, qty, expectedCredit }` (needs
+  option 2 on the deposit; not for REJECTED); `GET …/core-supplier-returns`; `POST
+…/core-supplier-returns/{id}/credited` `{ amount }`.
+- `GET /api/sales/customers/{id}` adds `cores { pendingQty, pendingValue, creditDue }`.
+- `GET /api/admin/integrations` (administrators) → TecDoc and vehicle data, `status: NO_CONNECTOR`.

@@ -13,6 +13,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
   AddEquivalenceInput,
+  type AttrFilterValue,
   CreateFamilyInput,
   CreateSupplierInput,
   CreateSkuInput,
@@ -74,7 +75,7 @@ const ARTICLE_FROM = sql`skus s LEFT JOIN sku_families f ON f.id = s.family_id L
  * exact and prefix reference matches sort first. Brand compares case-insensitively; a family
  * includes its sub-families.
  */
-export function articleSearch(companyId: string, f: { q?: string; brand?: string; familyId?: string }) {
+export function articleSearch(companyId: string, f: { q?: string; brand?: string; familyId?: string; attr?: AttrFilterValue[] }) {
   const qn = f.q ? normaliseRef(f.q) || null : null;
   const term = f.q ? `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
   const qLike = qn ? `%${qn}%` : null;
@@ -88,7 +89,17 @@ export function articleSearch(companyId: string, f: { q?: string; brand?: string
         OR EXISTS (SELECT 1 FROM sku_barcodes b WHERE b.sku_id = s.id AND b.barcode = ${f.q ?? null})
         OR (${qLike}::text IS NOT NULL AND (s.code_norm LIKE ${qLike} OR s.ref2_norm LIKE ${qLike} OR s.tecdoc_norm LIKE ${qLike}
           OR EXISTS (SELECT 1 FROM sku_equivalences e JOIN sku_equivalences m ON m.company_id = e.company_id AND m.group_id = e.group_id
-             WHERE e.company_id = s.company_id AND e.brand_norm = s.brand_norm AND e.ref_norm = s.code_norm AND m.ref_norm LIKE ${qLike}))))`,
+             WHERE e.company_id = s.company_id AND e.brand_norm = s.brand_norm AND e.ref_norm = s.code_norm AND m.ref_norm LIKE ${qLike})
+          OR EXISTS (SELECT 1 FROM sku_supersessions x WHERE x.new_sku_id = s.id AND x.old_ref_norm LIKE ${qLike}))))
+      ${sql.join(
+        (f.attr ?? []).map(
+          (a) => sql` AND EXISTS (SELECT 1 FROM sku_attribute_values v WHERE v.sku_id = s.id AND v.attribute_id = ${a.attributeId}::uuid
+            AND (${a.min}::numeric IS NULL OR v.num_value >= ${a.min}::numeric)
+            AND (${a.max}::numeric IS NULL OR v.num_value <= ${a.max}::numeric)
+            AND (${a.text}::text IS NULL OR upper(v.text_value) = ${a.text}))`,
+        ),
+        sql``,
+      )}`,
     order: sql`(s.code_norm = ${qn ?? ''}) DESC, (${qn}::text IS NOT NULL AND s.code_norm LIKE ${(qn ?? '') + '%'}) DESC, s.code, s.brand`,
   };
 }
@@ -133,7 +144,7 @@ export class SkuService {
       );
       const equivalences = await rows(
         tx,
-        sql`SELECT m.id, m.brand, m.reference, s2.id AS "skuId", s2.description
+        sql`SELECT m.id, m.brand, m.reference, m.kind, s2.id AS "skuId", s2.description
             FROM skus s
             JOIN sku_equivalences e ON e.company_id = s.company_id AND e.brand_norm = s.brand_norm AND e.ref_norm = s.code_norm
             JOIN sku_equivalences m ON m.company_id = e.company_id AND m.group_id = e.group_id AND m.id <> e.id
@@ -141,7 +152,23 @@ export class SkuService {
             WHERE s.id = ${id}
             ORDER BY m.brand_norm, m.ref_norm`,
       );
-      return { ...a, equivalences };
+      const supersessions = await rows(
+        tx,
+        sql`SELECT id, old_brand AS brand, old_reference AS reference, kind, note FROM sku_supersessions
+            WHERE new_sku_id = ${id} ORDER BY old_brand_norm, old_ref_norm`,
+      );
+      // Attributes that apply to the article (its family, the parent family, or all) and their values.
+      const attributes = await rows(
+        tx,
+        sql`SELECT at.id, at.name, at.unit, at.data_type AS "dataType", at.source, v.num_value::text AS "numValue", v.text_value AS "textValue"
+            FROM skus s LEFT JOIN sku_families f ON f.id = s.family_id
+            JOIN sku_attributes at ON at.company_id = s.company_id
+              AND (at.family_id IS NULL OR at.family_id = s.family_id OR at.family_id = f.parent_id)
+            LEFT JOIN sku_attribute_values v ON v.sku_id = s.id AND v.attribute_id = at.id
+            WHERE s.id = ${id} AND (at.active OR v.sku_id IS NOT NULL)
+            ORDER BY at.family_id NULLS FIRST, at.name_norm`,
+      );
+      return { ...a, equivalences, supersessions, attributes };
     });
   }
 
@@ -281,13 +308,17 @@ export class SkuService {
       const ga = await groupOf(a.brandNorm, a.codeNorm);
       const gb = await groupOf(otherBrand.n, normaliseRef(input.reference));
       const group = ga ?? gb ?? randomUUID();
-      const add = (brand: string, reference: string) =>
+      const add = (brand: string, reference: string, kind: string) =>
         tx.execute(
-          sql`INSERT INTO sku_equivalences (company_id, group_id, brand, reference, created_by)
-              VALUES (${actor.companyId}, ${group}, ${brand}, ${reference}, ${actor.userId})`,
+          sql`INSERT INTO sku_equivalences (company_id, group_id, brand, reference, kind, created_by)
+              VALUES (${actor.companyId}, ${group}, ${brand}, ${reference}, ${kind}, ${actor.userId})`,
         );
-      if (!ga) await add(a.brand, a.code);
-      if (!gb) await add(input.brand, input.reference);
+      if (!ga) await add(a.brand, a.code, 'AFTERMARKET');
+      if (!gb) await add(input.brand, input.reference, input.kind);
+      // An existing reference re-declared as OEM (or back) takes the new kind.
+      else
+        await tx.execute(sql`UPDATE sku_equivalences SET kind = ${input.kind} WHERE company_id = ${actor.companyId}
+            AND brand_norm = ${otherBrand.n} AND ref_norm = ${normaliseRef(input.reference)}`);
       if (ga && gb && ga !== gb) {
         await tx.execute(sql`UPDATE sku_equivalences SET group_id = ${ga} WHERE company_id = ${actor.companyId} AND group_id = ${gb}`);
       }

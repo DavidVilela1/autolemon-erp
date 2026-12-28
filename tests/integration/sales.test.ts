@@ -209,7 +209,10 @@ describe('Internal sales orders', () => {
     for (const r of results) expect([200, 409]).toContain(r.status);
     const ids = new Set(results.filter((r) => r.status === 200).map((r) => r.body.outboundId));
     expect(ids.size).toBe(1);
-    const requests = await t.owner.query('SELECT id, status FROM outbound_orders WHERE external_ref = $1', [o.number]);
+    const requests = await t.owner.query('SELECT id, status FROM outbound_orders WHERE external_ref = $1 AND company_id = $2', [
+      o.number,
+      A.companyId,
+    ]);
     expect(requests.rows).toHaveLength(1);
     expect(requests.rows[0].status).toBe('ALLOCATED');
 

@@ -24,7 +24,9 @@ import { SecurityMonitor } from './platform/monitoring/security-monitor.js';
 import { SystemOverview } from './platform/monitoring/system-overview.js';
 import { SecuritySignals } from './platform/audit/security-signals.js';
 import { configureBreachedCorpus } from './platform/auth/breached-corpus.js';
+import { CoresService } from './sales/cores.service.js';
 import { SalesService } from './sales/sales.service.js';
+import { VehicleService } from './sales/vehicle.service.js';
 import { CountService } from './wms/count.service.js';
 import { WmsDashboard } from './wms/dashboard.service.js';
 import { InboundService } from './wms/inbound.service.js';
@@ -34,6 +36,7 @@ import { ReportService } from './wms/report.service.js';
 import { ReturnsService } from './wms/returns.service.js';
 import { WmsRunner } from './wms/runner.js';
 import { SkuService } from './wms/sku.service.js';
+import { PartsService } from './wms/parts.service.js';
 import { StockService } from './wms/stock.service.js';
 import { TopologyService } from './wms/topology.service.js';
 import { TransferService } from './wms/transfer.service.js';
@@ -72,8 +75,14 @@ export interface Services {
   counts: CountService;
   replenishment: ReplenishmentService;
   reports: ReportService;
+  /** Replaced/obsolete references, technical attributes, cross-reference lookup. */
+  parts: PartsService;
   /** Sales module (its routes exist only when `sales` is enabled). */
   sales: SalesService;
+  /** Sales: plate/VIN identification and search history. */
+  vehicles: VehicleService;
+  /** Sales: cores (cascos) and reconstructions. */
+  cores: CoresService;
 }
 
 /** Selects the key provider; local-dev is refused in production by loadConfig. */
@@ -126,6 +135,10 @@ export function buildServices(cfg: AppConfig): Services {
     counts: new CountService(runner, audit, step),
     replenishment: new ReplenishmentService(runner),
     reports: new ReportService(runner, database, audit, step),
+    parts: new PartsService(database),
     sales: new SalesService(database, crypto, skus, stock, outbound),
+    // No vehicle-data provider is connected (ADR-0041): searches use saved vehicles only.
+    vehicles: new VehicleService(database, null),
+    cores: new CoresService(database, audit),
   };
 }

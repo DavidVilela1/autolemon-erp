@@ -2,6 +2,66 @@
 
 All notable changes. Owning module: repository. Format: Keep a Changelog; versioning: SemVer.
 
+## [0.6.29-WMS] — 2026-12-28
+
+Owner request: a vehicle identification form (plate or VIN → make, model, year, engine, VIN;
+ready for TecDoc), a search history with the user and the customer, cross-references (OEM →
+every aftermarket equivalent, obsolete and replaced references), technical filters (height,
+width, amperage…) and full management of cores and their credit (ADR-0041). Migration **0018**
+(additive). Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Added
+
+- Vendas → **Identificação**: Portuguese plate (four formats) or VIN; saved vehicles per
+  company; offline VIN decode (maker, indicative model year, check digit) pre-fills the manual
+  entry; every search recorded (user, customer, query, result) and listed. Provider interface
+  `VehicleLookupProvider` — none connected (IMT has no open service; providers are paid).
+- Vendas → **Pesquisa de peças**: any reference leads to replaced/obsolete references (chains
+  followed to the current article), every OEM and aftermarket equivalent, and the catalogue
+  articles with free stock and price; family and attribute filters (number ranges, text).
+- WMS article editor: equivalence type (Origem (OEM) / Aftermarket), **Referências antigas**
+  (substituída / obsoleta), **Atributos técnicos** values; page panel to define attributes per
+  family. Article searches accept `attr` filters and match replaced references.
+- Vendas → **Cascos**: deposits opened on confirm, returns with inspection (aceite / parcial /
+  rejeitado), credit due, sending to a supplier and recording its credit; core values per article
+  (administrators). Customer record shows cores still out and credit due.
+- Vendas → **Definições** (administrators): core options 2 (supplier returns) and 3 (partial
+  credit / rejection), option 1 always on; changes apply to deposits opened afterwards (each
+  deposit keeps its options); audited. Prepared integrations (TecDoc, vehicle data) listed with
+  "no connector"; `GET /api/admin/integrations`.
+- Tests: integration `parts-search` (7), unit `vehicle` (6), e2e steps for identification, parts
+  search, settings, core value and a partial core return (axe on all 7 Vendas screens).
+- ADR-0041; seed: an OEM reference, a replaced reference, an attribute and an article with a core.
+
+### Changed
+
+- Sales order totals: `core` (deposit) added; IVA on goods + deposit (to be confirmed by the
+  accountant). Cancelling an order cancels its open deposits and is refused once a core came back.
+- `/api/sales/w/{wh}/articles`: `q` optional when `familyId` or `attr` is given.
+- Test `sales`: an owner-DB query is now scoped to its company (it could see another test's
+  order with the same number).
+- Docs: API, DATABASE, AUTH_AND_RBAC, THREAT_MODEL, manual 5a, NEXT_TASKS, HANDOVER, README,
+  governance status table and gate (SA-12…SA-15).
+
+## [0.6.28-WMS] — 2026-12-15
+
+Documentation release: the owner's governing documents move to v0.7 and into the repository
+(ADR-0040). No code or schema change. Gate state stays **`WMS_IN_PROGRESS`**.
+
+### Added
+
+- `docs/governance/AutoLemon_ERP_Reusable_Continuation_Prompt_v0.7.md`: multi-module
+  development under owner authorization, WMS-only mode kept, Portuguese invoicing constraints,
+  production release still gated, the owner's handover conventions.
+- `docs/governance/AutoLemon_ERP_Production_Readiness_Gate_v0.7.md`: WMS items with IDs and the
+  current status, module authorization log, Sales (SA-xx) and Invoicing (IN-xx) readiness.
+- ADR-0040.
+
+### Changed
+
+- `docs/WMS_RELEASE_STATUS.json` `gateSource` points to v0.7; gate re-rendered.
+- PROJECT_STATE, HANDOVER, NEXT_TASKS: removed "the continuation prompt still says WMS only".
+
 ## [0.6.27-WMS] — 2026-12-14
 
 Owner request: price tables instead of a discount per customer; address as country /

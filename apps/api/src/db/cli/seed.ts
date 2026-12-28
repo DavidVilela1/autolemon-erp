@@ -109,6 +109,15 @@ try {
       cost: '6.75',
       barcode: '5600000000031',
     },
+    {
+      code: 'ALT-001',
+      description: 'Alternador reconstruído (exemplo, com casco)',
+      familyId: engine,
+      weightKg: '5.8',
+      marginPct: '30',
+      cost: '96.00',
+      barcode: '5600000000048',
+    },
   ];
   const skuIds: Record<string, string> = {};
   for (const sk of skus) {
@@ -127,7 +136,13 @@ try {
       })
     ).id;
   }
-  await s.skus.addEquivalence(a, skuIds['BRK-001']!, { brand: 'OutraMarca', reference: 'P 12 345' });
+  await s.skus.addEquivalence(a, skuIds['BRK-001']!, { brand: 'OutraMarca', reference: 'P 12 345', kind: 'AFTERMARKET' });
+  // Parts search (ADR-0041): an OEM reference, a replaced reference and a technical attribute.
+  await s.skus.addEquivalence(a, skuIds['BRK-001']!, { brand: 'FabricanteOrigem', reference: '1K0 698 151', kind: 'OEM' });
+  await s.parts.addSupersession(a, skuIds['FLT-AIR-01']!, { brand: 'MarcaExemplo', reference: 'FLT-AIR-00', kind: 'SUPERSEDED' });
+  const thickness = await s.parts.createAttribute(a, { name: 'Espessura', unit: 'mm', dataType: 'NUMBER', familyId: pads });
+  await s.parts.setValues(a, skuIds['BRK-001']!, { values: [{ attributeId: thickness.id, value: '17,5' }] });
+  await s.cores.setValue(a, skuIds['ALT-001']!, { value: '45.00' });
   // Synthetic opening stock in Porto (several positions of the same SKU) and one allocated
   // outbound request with an encrypted (synthetic) recipient contact.
   const portoWh = t.warehouses.PORTO!;
@@ -139,6 +154,7 @@ try {
       { skuId: skuIds['BRK-001']!, to: { nodeId: byCode('PORTO-A01-R1-P1-C01') }, qty: '6' },
       { skuId: skuIds['OIL-5W30-5L']!, to: { nodeId: byCode('PORTO-A-CHAO01') }, qty: '24' },
       { skuId: skuIds['FLT-AIR-01']!, to: { nodeId: byCode('PORTO-A01-R1-P1-C02') }, qty: '15' },
+      { skuId: skuIds['ALT-001']!, to: { nodeId: byCode('PORTO-A01-R1-P2') }, qty: '3' },
     ],
     note: 'Stock inicial de demonstração (sintético)',
   });

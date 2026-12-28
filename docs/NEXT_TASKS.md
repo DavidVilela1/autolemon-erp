@@ -1,4 +1,4 @@
-# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.27
+# Next tasks — ordered roadmap (WMS hardening first) — updated v0.6.29
 
 Owning module: architecture. Each task lists dependencies and the acceptance test that closes it.
 **Product-owner rule (2026-11-10), relaxed 2026-12-02:** WMS code-complete; development of
@@ -14,13 +14,25 @@ full system is usable; no production release until the gate passes. Status per c
   WMS (ADR-0038).
 - **Done in v0.6.27:** price tables, customer address/salesperson/terms/plafond, visits, last
   purchase and yearly spend (ADR-0039). Plafond enforcement and last payment wait for invoicing.
+- **Done in v0.6.29:** parts search — plate/VIN identification with search history,
+  cross-references (OEM/aftermarket, replaced and obsolete), technical-attribute filters, cores
+  with the three company options, prepared TecDoc/vehicle-data integrations (ADR-0041).
+- **Open decisions from v0.6.29 (owner):**
+  - vehicle-data provider and contract (plate → vehicle); TecDoc licence (TecAlliance) — both
+    paid, no spending without approval;
+  - IVA on core deposits (modelled as taxable) — confirm with the accountant before invoicing;
+  - retention period for the vehicle search history (personal data, RGPD) and the privacy
+    notice; then add it to the retention purge;
+  - whether returned cores enter WMS stock (a "cores" stock status or location);
+  - "subscribe and activate" design for integrations (billing, per-company credentials in the
+    secrets store, connector refresh).
 - **Next (owner input needed):** customer types (garages, counter, other shops, online) and
   which flows come next — counter sale (order confirmed and dispatched in one go), delivery
   status back to the order, returns linked to orders, Sales figures on the home dashboard.
   Confirm with the accountant that internal orders are not handed to customers, and confirm that
   sales staff may see sale prices. **No invoicing or customer-facing documents** until the
-  in-house certified invoicing module is planned as its own project. The continuation prompt still
-  says "WMS only": the owner should update it.
+  in-house certified invoicing module is planned as its own project (gate v0.7, section
+  "Invoicing").
 
 ## Earlier (owner request 2026-12-02) — WMS article and stock-screen changes
 

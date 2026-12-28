@@ -2,7 +2,8 @@
  * @file Browser end-to-end flow (real API + real Postgres + real browser):
  * invitation → password → TOTP enrolment → login with MFA → administrator home (module menu and
  * dashboard) → Armazém → structure → SKU → receiving by scanner → scan-verified putaway → stock
- * visible → Vendas: customer and internal order reserving stock; passkey registration, sign-in and step-up with a CDP virtual authenticator; plus axe
+ * visible → Vendas: customer and internal order reserving stock, vehicle identification, parts
+ * cross-reference, core options and values; passkey registration, sign-in and step-up with a CDP virtual authenticator; plus axe
  * accessibility checks and CSP header presence.
  * @module tests/e2e
  */
@@ -23,6 +24,11 @@ async function freshCode(): Promise<string> {
 }
 
 test.describe.configure({ mode: 'serial' });
+
+/** Saves a screenshot for the release notes when E2E_SHOTS_DIR is set (never in CI). */
+async function shot(page: Page, name: string): Promise<void> {
+  if (process.env.E2E_SHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/${name}.png`, fullPage: true });
+}
 
 /**
  * Navigates via the sidebar and waits until the target page's <h1> is rendered. Several pages
@@ -119,6 +125,7 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await editor.getByLabel('Referência equivalente').fill('OE 123');
   await editor.getByRole('button', { name: 'Adicionar' }).click();
   await expect(editor.getByRole('cell', { name: 'Não existe em stock' })).toBeVisible();
+  await shot(page, 'artigo');
   await expect(page.getByRole('row', { name: /BRK-E2E/ })).toContainText('Travagem E2E');
 
   // --- receiving with scanner input
@@ -237,6 +244,69 @@ test('invitation enrolment, MFA login and accessible login page', async ({ page 
   await expect(page.getByText(/Encomenda confirmada/)).toBeVisible();
   await expect(order).toContainText('Confirmada');
   await expect(order.getByRole('columnheader', { name: 'Reservado' })).toBeVisible();
+
+  // --- Parts search (ADR-0041): identify a vehicle, cross-reference, cores and settings
+  await go(page, 'Identificação', 'Identificação do veículo');
+  const who = page.getByLabel('Cliente', { exact: true });
+  await who.selectOption({ label: (await who.locator('option', { hasText: 'Oficina E2E' }).innerText()).trim() });
+  await page.getByRole('textbox', { name: 'Matrícula ou VIN' }).fill('12 ab 34');
+  await page.getByRole('button', { name: 'Identificar' }).click();
+  const found = page.getByRole('region', { name: 'Resultado da identificação' });
+  await expect(found).toContainText('Veículo não registado');
+  await found.getByRole('textbox', { name: 'Marca', exact: true }).fill('Renault');
+  await found.getByRole('textbox', { name: 'Modelo' }).fill('Clio');
+  await found.getByRole('button', { name: 'Guardar veículo' }).click();
+  await expect(found).toContainText('Veículo registado');
+  await page.getByRole('button', { name: 'Identificar' }).click();
+  await expect(found).toContainText('Veículo identificado');
+  await expect(found).toContainText('Clio');
+  await expect(page.getByRole('row', { name: /Registado à mão/ })).toContainText('Oficina E2E');
+  await shot(page, 'identificacao');
+  await go(page, 'Pesquisa de peças', 'Pesquisa de peças');
+  await page.getByRole('textbox', { name: 'Referência', exact: true }).fill('OE123');
+  await page.getByRole('button', { name: 'Pesquisar' }).click();
+  await expect(page.getByRole('region', { name: 'Referências cruzadas' })).toContainText('BRK-E2E');
+  await expect(page.getByRole('row', { name: /BRK-E2E/ }).last()).toContainText('Stock baixo'); // 2 free, minimum 3
+  await shot(page, 'pesquisa');
+  await go(page, 'Definições', 'Definições de vendas');
+  await page.getByRole('checkbox', { name: /Opção 3/ }).check();
+  await page.getByRole('button', { name: 'Guardar definições' }).click();
+  await expect(page.getByText(/Definições guardadas/)).toBeVisible();
+  await shot(page, 'definicoes');
+  await go(page, 'Cascos', 'Cascos');
+  await page.getByRole('textbox', { name: 'Procurar artigo para casco' }).fill('BRK-E2E');
+  await page.getByRole('textbox', { name: 'Valor do casco (€)' }).fill('12,50');
+  await page.getByRole('button', { name: 'Definir casco' }).click();
+  await expect(page.getByText('Valor de casco guardado.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /BRK-E2E/ })).toContainText('12,50');
+  // An order of that article charges the core; returning it with a partial credit (option 3 on).
+  await go(page, 'Encomendas', 'Encomendas');
+  await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Oficina E2E · NIF 123456789' });
+  await page.getByRole('textbox', { name: 'Procurar artigo' }).fill('BRK-E2E');
+  await page.getByRole('button', { name: 'Adicionar' }).click();
+  await page.getByRole('button', { name: 'Criar encomenda' }).click();
+  const withCore = page.getByRole('region', { name: /^Encomenda ENC-/ });
+  await expect(withCore).toContainText('Cascos (caução)');
+  await expect(withCore).toContainText('29,77'); // 11,70 + 12,50 caução = 24,20 + IVA 5,57 (23 %)
+  await withCore.getByRole('button', { name: 'Confirmar e reservar stock' }).click();
+  await expect(withCore).toContainText('Confirmada');
+  await go(page, 'Cascos', 'Cascos');
+  await page
+    .getByRole('row', { name: /BRK-E2E/ })
+    .first()
+    .getByRole('button', { name: 'Abrir' })
+    .click();
+  const deposit = page.getByRole('region', { name: /^Casco ENC-/ });
+  await deposit.getByLabel('Resultado da inspeção').selectOption('PARTIAL');
+  await deposit.getByRole('textbox', { name: 'Crédito (€)' }).fill('5');
+  await deposit.getByRole('textbox', { name: 'Nota da inspeção' }).fill('Corpo amolgado');
+  await deposit.getByRole('button', { name: 'Registar devolução' }).click();
+  await expect(page.getByText('Devolução registada.')).toBeVisible();
+  // All units back: the core leaves the "to return" list; it is still open on screen under "Todos".
+  await page.getByLabel('Mostrar').selectOption('ALL');
+  await expect(deposit).toContainText('Crédito parcial');
+  await expect(page.getByRole('row', { name: /BRK-E2E/ }).first()).toContainText('Devolvido');
+  await shot(page, 'cascos');
   const a11ySales = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(a11ySales.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 
@@ -317,7 +387,7 @@ test('passkey: register with step-up, sign in with it, step up with it (virtual 
   await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Módulos', exact: true }).getByRole('link', { name: 'Vendas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Encomendas' })).toBeVisible();
-  await sweep(3);
+  await sweep(7);
 
   // Step-up with the passkey: regenerate recovery codes.
   await go(page, 'A minha conta', 'A minha conta');

@@ -46,6 +46,7 @@ interface OrderDoc {
   createdAt: string;
   customer: { id: string; number: string; name: string; taxId: string | null };
   net: string;
+  core: string;
   vat: string;
   total: string;
   lines: Array<Record<string, string>>;
@@ -360,6 +361,9 @@ function OrderPanel({
             { h: 'Preço s/ IVA', c: (l) => fmtMoney(l.unitPrice), num: true },
             { h: 'Desc.', c: (l) => <span className="whitespace-nowrap">{fmtQty(l.discountPct)} %</span>, num: true },
             { h: 'Total s/ IVA', c: (l) => fmtMoney(l.net), num: true },
+            ...(Number(doc.core) > 0
+              ? [{ h: 'Casco', c: (l: Record<string, string>) => (l.coreUnitValue ? fmtMoney(l.core) : '—'), num: true }]
+              : []),
             ...(doc.fulfilment
               ? [
                   { h: 'Reservado', c: (l: Record<string, string>) => fmtQty(progress(l.skuId!)?.qtyAllocated), num: true },
@@ -371,6 +375,12 @@ function OrderPanel({
         <dl className="mt-3 ml-auto grid w-64 grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
           <dt className="text-ink-soft">Total s/ IVA</dt>
           <dd className="num">{fmtMoney(doc.net)}</dd>
+          {Number(doc.core) > 0 && (
+            <>
+              <dt className="text-ink-soft">Cascos (caução)</dt>
+              <dd className="num">{fmtMoney(doc.core)}</dd>
+            </>
+          )}
           <dt className="text-ink-soft">IVA</dt>
           <dd className="num">{fmtMoney(doc.vat)}</dd>
           <dt className="font-semibold">Total</dt>

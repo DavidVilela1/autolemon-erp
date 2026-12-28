@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { Qty, SafeLine, SafeText, Uuid } from './common.js';
-import { UnitCost } from './wms.js';
+import { AttrFilters, UnitCost } from './wms.js';
 
 /** True for a valid Portuguese NIF/NIPC (9 digits, mod-11 check digit). */
 export function isValidNif(nif: string): boolean {
@@ -165,5 +165,49 @@ export const SalesOrderQuery = z
   })
   .strict();
 
-/** Article lookup for a sales order: reference, description or barcode. */
-export const SalesArticleQuery = z.object({ q: SafeLine(80), limit: z.coerce.number().int().min(1).max(50).default(20) }).strict();
+/**
+ * Article lookup for a sales order or the parts search: reference (also equivalent, OEM or
+ * replaced references), description or barcode, and/or family and technical-attribute filters.
+ */
+export const SalesArticleQuery = z
+  .object({
+    q: SafeLine(80).optional(),
+    familyId: Uuid.optional(),
+    attr: AttrFilters,
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict()
+  .refine((f) => f.q?.trim() || f.familyId || f.attr?.length, 'Indique uma referência ou um filtro');
+
+// ---------------------------------------------------------------- cores (cascos), ADR-0041
+
+/**
+ * Core options of the company. The base rule (deposit charged on sale, credit due when the
+ * core comes back) is always on. Changing an option affects only deposits created afterwards.
+ */
+export const SalesSettingsInput = z.object({ coreSupplierReturns: z.boolean(), corePartialCredit: z.boolean() }).strict();
+
+/** Deposit per unit (EUR without IVA) of an article sold with a core; null removes it. */
+export const CoreValueInput = z.object({ value: Money.refine((s) => Number(s) > 0, 'Valor tem de ser positivo').nullable() }).strict();
+
+/** Possible results of a core inspection. */
+export const CORE_RESULTS = ['ACCEPTED', 'PARTIAL', 'REJECTED'] as const;
+/** Cores handed back for one deposit; `credit` only for PARTIAL (ACCEPTED = full, REJECTED = 0). */
+export const CoreReturnInput = z
+  .object({ qty: Qty, result: z.enum(CORE_RESULTS), credit: Money.optional(), note: SafeLine(300).optional() })
+  .strict()
+  .refine((v) => (v.result === 'PARTIAL') === (v.credit !== undefined), 'Indique o crédito só numa aceitação parcial');
+
+/** Accepted cores sent back to a supplier (reconstructor), with the credit expected from it. */
+export const CoreSupplierReturnInput = z.object({ supplierId: Uuid, qty: Qty, expectedCredit: Money }).strict();
+/** The supplier's credit actually received. */
+export const CoreSupplierCreditInput = z.object({ amount: Money }).strict();
+
+/** Core deposit list filters. */
+export const CoreDepositQuery = z
+  .object({
+    status: z.enum(['OPEN', 'CLOSED', 'CANCELLED', 'ALL']).default('OPEN'),
+    customerId: Uuid.optional(),
+    limit: z.coerce.number().int().min(1).max(500).default(200),
+  })
+  .strict();

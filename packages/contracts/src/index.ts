@@ -6,4 +6,5 @@ export * from './common.js';
 export * from './permissions.js';
 export * from './wms.js';
 export * from './sales.js';
+export * from './vehicle.js';
 export * from './auth.js';

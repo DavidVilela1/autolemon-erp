@@ -16,6 +16,8 @@ import {
 } from '@autolemon/contracts';
 import { z } from 'zod';
 import { SERVICES, type Services } from '../composition.js';
+import { requireAdmin } from '../platform/authz/actor.js';
+import { integrationStatus } from '../platform/integrations/registry.js';
 import { actorOf, type AppRequest, parse, Public, uuidParam } from './http-util.js';
 
 /** Admin routes (each service method re-checks permissions). */
@@ -50,6 +52,13 @@ export class AdminController {
       wms: await this.s.wmsDashboard.overview(actor),
       system,
     };
+  }
+
+  /** External data integrations (TecDoc, vehicle data) and whether a connector exists. Administrators. */
+  @Get('admin/integrations')
+  integrations(@Req() req: AppRequest) {
+    requireAdmin(actorOf(req));
+    return integrationStatus();
   }
 
   /** Warehouses visible to the caller. */

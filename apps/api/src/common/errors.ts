@@ -115,6 +115,11 @@ export function translatePgError(err: unknown): DomainError | undefined {
       if (e.constraint === 'customers_tax_id') return new Conflict('Já existe um cliente com este NIF', 'DUPLICATE');
       if (e.constraint === 'price_tables_company_id_name_norm_key')
         return new Conflict('Já existe uma tabela de preços com este nome', 'DUPLICATE');
+      if (e.constraint?.startsWith('sku_supersessions_'))
+        return new Conflict('Esta referência antiga já está associada a um artigo', 'DUPLICATE');
+      if (e.constraint?.startsWith('sku_attributes_')) return new Conflict('Já existe um atributo com este nome', 'DUPLICATE');
+      if (e.constraint === 'vehicles_plate') return new Conflict('Já existe um veículo com esta matrícula', 'DUPLICATE');
+      if (e.constraint === 'vehicles_vin') return new Conflict('Já existe um veículo com este VIN', 'DUPLICATE');
       return new Conflict('Já existe um registo com este código ou número', 'DUPLICATE');
     case '23514':
       // Named database rules with their own user-facing meaning (migration 0007).

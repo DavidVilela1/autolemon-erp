@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "product": "AutoLemon ERP — WMS",
-  "version": "0.6.27",
-  "updatedAt": "2026-12-14",
+  "version": "0.6.29",
+  "updatedAt": "2026-12-15",
   "state": "WMS_IN_PROGRESS",
   "allowedStates": [
     "WMS_IN_PROGRESS",
@@ -12,7 +12,7 @@
     "NEXT_MODULE_AUTHORIZED"
   ],
   "stateReason": "Code-level criteria still FAIL (S-03 external KMS, S-05 monitoring and digest storage deployment, O-02 signed artifacts/gated deployment) and infrastructure/independent criteria are BLOCKED (S-06 now waits only for an environment for DAST/ENV items and for independent verification); see openAction per criterion.",
-  "gateSource": "WMS Production Readiness Gate v0.6 (product owner, 2026-11-10) + Reusable Continuation Prompt v0.6 §0",
+  "gateSource": "Production Readiness Gate v0.7 (product owner, 2026-12-15; WMS items unchanged from v0.6 of 2026-11-10) + Reusable Continuation Prompt v0.7 §0 (docs/governance/)",
   "releaseOwnerApproval": null,
   "independentSecurityReview": null,
   "nextModuleSelection": null,

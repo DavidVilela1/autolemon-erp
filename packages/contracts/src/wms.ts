@@ -181,11 +181,33 @@ export const UpdateSkuInput = z
   .refine((o) => Object.keys(o).length > 0, 'Nada para alterar');
 
 /** Article search filters (company-level list). */
+/**
+ * Technical-attribute filter of a search, sent as a repeated `attr` query parameter:
+ * `<attributeId>:<min>:<max>` for numbers (either bound may be empty) or `<attributeId>=<text>`.
+ */
+export const AttrFilter = z.string().transform((s, ctx) => {
+  const num = /^([0-9a-f-]{36}):(-?\d{1,10}(?:[.,]\d{1,4})?)?:(-?\d{1,10}(?:[.,]\d{1,4})?)?$/.exec(s);
+  if (num && (num[2] || num[3])) {
+    const n = (v?: string) => (v ? v.replace(',', '.') : null);
+    return { attributeId: num[1]!, min: n(num[2]), max: n(num[3]), text: null };
+  }
+  const txt = /^([0-9a-f-]{36})=([^\p{Cc}]{1,80})$/u.exec(s);
+  if (txt) return { attributeId: txt[1]!, min: null, max: null, text: txt[2]!.trim().toUpperCase() };
+  ctx.addIssue({ code: 'custom', message: 'Filtro de atributo inválido' });
+  return z.NEVER;
+});
+/** One parsed attribute filter. */
+export type AttrFilterValue = z.infer<typeof AttrFilter>;
+/** Up to five attribute filters; a single query value arrives as a string, several as an array. */
+export const AttrFilters = z.preprocess((v) => (v === undefined ? undefined : [v].flat()), z.array(AttrFilter).max(5).optional());
+
+/** Article search filters. */
 export const SkuQuery = z
   .object({
     q: SafeLine(60).optional(),
     brand: SafeLine(80).optional(),
     familyId: Uuid.optional(),
+    attr: AttrFilters,
     limit: z.coerce.number().int().min(1).max(500).default(100),
   })
   .strict();
@@ -206,7 +228,54 @@ export const RenameFamilyInput = z.object({ name: SafeLine(80).refine((s) => s.l
  * Declare that an article is equivalent to a brand reference (stocked or not). Equivalence is
  * transitive: linking merges the two groups.
  */
-export const AddEquivalenceInput = z.object({ brand: Brand, reference: ArticleRef }).strict();
+/** OEM = original-equipment reference; AFTERMARKET = equivalent from another maker (default). */
+export const EQUIVALENCE_KINDS = ['OEM', 'AFTERMARKET'] as const;
+/** Adds a reference to the article's equivalence group. */
+export const AddEquivalenceInput = z
+  .object({ brand: Brand, reference: ArticleRef, kind: z.enum(EQUIVALENCE_KINDS).default('AFTERMARKET') })
+  .strict();
+
+/**
+ * An old reference that now leads to this article: SUPERSEDED (replaced by it) or OBSOLETE
+ * (withdrawn by its maker; this article is the alternative).
+ */
+export const SUPERSESSION_KINDS = ['SUPERSEDED', 'OBSOLETE'] as const;
+/** Adds an old reference to an article. */
+export const AddSupersessionInput = z
+  .object({ brand: Brand, reference: ArticleRef, kind: z.enum(SUPERSESSION_KINDS), note: SafeLine(300).optional() })
+  .strict();
+
+/** Cross-reference lookup: any reference (OEM, aftermarket, old). */
+export const CrossReferenceQuery = z.object({ ref: ArticleRef }).strict();
+
+/** Technical attribute definition (e.g. "Altura", mm, NUMBER), for one family or all articles. */
+export const CreateAttributeInput = z
+  .object({
+    name: SafeLine(60).refine((s) => s.trim().length > 0, 'Nome obrigatório'),
+    unit: SafeLine(12).optional(),
+    dataType: z.enum(['NUMBER', 'TEXT']),
+    familyId: Uuid.optional(),
+  })
+  .strict();
+/** Changes an attribute definition. */
+export const UpdateAttributeInput = z
+  .object({
+    name: SafeLine(60)
+      .refine((s) => s.trim().length > 0, 'Nome obrigatório')
+      .optional(),
+    unit: SafeLine(12).nullable().optional(),
+    active: z.boolean().optional(),
+  })
+  .strict();
+/** Attribute definition list filters. */
+export const AttributeQuery = z.object({ familyId: Uuid.optional(), includeInactive: z.coerce.boolean().optional() }).strict();
+
+/** Values of an article's attributes; `value: null` clears one. Numbers accept a decimal comma. */
+export const SetAttributeValuesInput = z
+  .object({
+    values: z.array(z.object({ attributeId: Uuid, value: SafeLine(80).nullable() }).strict()).max(50),
+  })
+  .strict();
 
 // ---------------------------------------------------------------- stock
 
